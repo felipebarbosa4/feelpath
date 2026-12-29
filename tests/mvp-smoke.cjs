@@ -22,12 +22,13 @@ const server=http.createServer((req,res)=>{
     page.on('dialog',d=>d.accept());
     const base='http://127.0.0.1:'+server.address().port+'/feelpath/';
     const btn=id=>page.locator('#'+id).click();
-    const pick=name=>page.locator('#choices button').filter({has:page.locator('strong',{hasText:new RegExp('^'+name+'$')})}).click();
+    const pick=async name=>{if(await page.locator('#listView').isVisible()){await page.locator('#choices button').filter({has:page.locator('strong',{hasText:new RegExp('^'+name+'$')})}).click();return}
+      const sector=page.locator('#wheel path[role=button]').and(page.locator('#wheel').getByRole('button',{name,exact:true}));await sector.scrollIntoViewIfNeeded();const point=await sector.evaluate(el=>{const paths=[...el.ownerSVGElement.querySelectorAll('path[role=button]')],i=paths.indexOf(el),angle=(-120+(i+.5)*360/paths.length)*Math.PI/180;const p=new DOMPoint(158*Math.cos(angle),158*Math.sin(angle)).matrixTransform(el.ownerSVGElement.getScreenCTM());return {x:p.x,y:p.y}});await page.mouse.click(point.x,point.y);};
     const text=id=>page.locator('#'+id).innerText();
     const rows=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('feelpath.entries.v1')||'[]'));
     const draft=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('alexithymia.draft.v1')||'null'));
     await page.goto(base);await page.waitForFunction(()=>navigator.serviceWorker.controller);
-    assert.equal(await text('question'),'Como se sente?');
+    assert.equal(await text('question'),'Como se sente?');assert(await page.locator('#wheelView').isVisible());assert(!(await page.locator('#listView').isVisible()));assert.equal(await text('viewToggle'),'Ver lista');await btn('viewToggle');assert(await page.locator('#listView').isVisible());assert(!(await page.locator('#wheelView').isVisible()));await btn('viewToggle');
     const coverage=await page.evaluate(()=>{
       let nodes=0;
       function scan(list){for(const n of list){nodes++;if(!EN[n.name]||!EN[n.desc]||!EXPRESSIONS[n.name]||!EXPLANATIONS[n.name])throw Error('Missing emotional content: '+n.name);for(const lang of ['pt','en'])if(EXPRESSIONS[n.name][lang].length!==3||!EXPLANATIONS[n.name][lang])throw Error('Incomplete localized content: '+n.name);if(n.children)scan(n.children)}}
@@ -140,20 +141,22 @@ const server=http.createServer((req,res)=>{
     assert.equal(await text('momentHint'),'Pode ser só cansaço.');assert(await page.locator('#momentChoices .moment-suggestion').count()===2);
     await page.reload();await btn('resumeDraft');assert.equal(await text('momentHint'),'Pode ser só cansaço.');await chooseMoment('Salvar só o momento');
     assert.equal((await rows())[0].type,'moment');assert.equal((await rows())[0].moment,'unclear');assert.equal((await rows())[0].bodyStatus,'notChecked');
+    // List mode remains a fully functional alternative with descriptions.
+    await btn('another');await btn('viewToggle');assert(await page.locator('#choices .choice small').first().isVisible());await pick('Calma');assert(await page.locator('#listView').isVisible());await pick('Alívio');await btn('stop');assert.deepEqual((await rows())[0].path,['Calma','Alívio']);await btn('another');await btn('viewToggle');assert(await page.locator('#wheelView').isVisible());
     // Every reachable wheel view at representative mobile and tablet widths.
     for(const language of ['pt-BR','en']){
       await btn('navSettings');await btn(language==='en'?'langEN':'langPT');await btn('settingsBack');
       for(const width of [320,390,768]){
         await page.setViewportSize({width,height:844});
         const report=await page.evaluate(()=>{
-          let views=0,minFont=Infinity,overflow=false;
+          let views=0,minFont=Infinity,overflow=false,controlsBelow=0;
           function visit(kind,indices){mode=kind;picked=indices;draftEmotion=null;draftBodies=[];draftMoment=null;committed=false;render();if(screen!=='explore')return;
-            views++;overflow||=document.documentElement.scrollWidth>innerWidth;
+            views++;overflow||=document.documentElement.scrollWidth>innerWidth;const last=document.getElementById('wheelActions').hidden?document.getElementById('wheelTools'):document.getElementById('wheelActions');if(last.getBoundingClientRect().bottom>innerHeight)controlsBelow++;
             const scale=svg.getScreenCTM().a;for(const n of svg.querySelectorAll('text[aria-hidden=true]'))minFont=Math.min(minFont,Number(n.getAttribute('font-size'))*Math.abs(scale));
             const count=document.querySelectorAll('#choices button').length;if(indices.length<2)for(let i=0;i<count;i++)visit(kind,[...indices,i])
-          }visit('emotion',[]);visit('body',[]);start('emotion');return {views,minFont,overflow};
+          }visit('emotion',[]);visit('body',[]);start('emotion');return {views,minFont,overflow,controlsBelow};
         });
-        assert(!report.overflow);assert(report.views>40);console.log(language+' '+width+'px '+report.views+' wheel views, minimum label '+report.minFont.toFixed(1)+'px');
+        assert(!report.overflow);assert(report.views>40);assert.equal(report.controlsBelow,0);console.log(language+' '+width+'px '+report.views+' wheel views, minimum label '+report.minFont.toFixed(1)+'px; controls fit');
       }
     }
     assert.equal(errors.length,0,errors.join('; '));
