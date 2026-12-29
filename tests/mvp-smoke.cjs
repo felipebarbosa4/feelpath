@@ -3,7 +3,7 @@
 // Uses a fresh browser context and synthetic records only.
 const fs=require('node:fs'),http=require('node:http'),assert=require('node:assert/strict');
 const {chromium}=require('playwright');
-const allowed=['index.html','sw.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/maskable-512.png','icons/apple-touch-icon.png'];
+const allowed=['index.html','sw.js','manifest.webmanifest','icons/wheel-v2-192.png','icons/wheel-v2-512.png','icons/wheel-v2-180.png','icons/wheel-v2-48.png'];
 const server=http.createServer((req,res)=>{
   const pathname=new URL(req.url,'http://localhost').pathname;
   const file=pathname.startsWith('/feelpath/')?(pathname.slice(10)||'index.html'):'';

@@ -1,8 +1,8 @@
 'use strict';
 // Cache only this app's public wheel page and installation assets. Never auth or records.
-const PREFIX='alexithymia-wheel-shell-',CACHE=PREFIX+'20261229-v2';
+const PREFIX='alexithymia-wheel-shell-',CACHE=PREFIX+'20261229-v3';
 const HOME=new URL('./',self.registration.scope),INDEX=new URL('index.html',HOME);
-const ASSETS=['manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/maskable-512.png','icons/apple-touch-icon.png'].map(p=>new URL(p,HOME).href);
+const ASSETS=['manifest.webmanifest?v=wheel2','icons/wheel-v2-192.png','icons/wheel-v2-512.png','icons/wheel-v2-180.png','icons/wheel-v2-48.png'].map(p=>new URL(p,HOME).href);
 const isShell=url=>url.origin===HOME.origin&&(url.pathname===HOME.pathname||url.pathname===INDEX.pathname);
 self.addEventListener('install',event=>{event.waitUntil((async()=>{const response=await fetch(HOME.href,{cache:'reload',credentials:'omit'});if(!response.ok||!isShell(new URL(response.url)))throw Error('Shell unavailable');const cache=await caches.open(CACHE);await cache.put(HOME.href,response);await cache.addAll(ASSETS.map(url=>new Request(url,{cache:'reload',credentials:'omit'})));await self.skipWaiting()})())});
 self.addEventListener('activate',event=>{event.waitUntil((async()=>{for(const key of await caches.keys())if(key.startsWith(PREFIX)&&key!==CACHE)await caches.delete(key);await self.clients.claim()})())});
