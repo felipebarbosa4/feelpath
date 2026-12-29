@@ -5,10 +5,10 @@ Owner decision: focus exclusively on the emotion wheel and optional physical-sen
 ## Active MVP
 - Open directly on the three-layer emotion wheel; progressive camera focus; plain-language tap options and keyboard fallback.
 - Physical-sensation wheel: sensation family → specific sensation → body location. Location uses a separate full-size radial view for legibility and can be skipped. No inference of emotions from bodily sensations.
-- On finishing either wheel, ask whether to complete the other: Sim/Não. No saves the first selection; Yes opens the other wheel and permits a combined record or saving only the first. No duplicate records. Uncertainty and stopping at an intermediate layer remain valid.
+- On finishing either wheel, ask whether to complete the other: Sim/Não. No saves the first selection; Yes opens the other wheel and permits a combined record or saving only the first. Multiple physical sensations are allowed in one check-in. After each sensation ask 'Sente algo mais no corpo?' (Sim/Não); repeat the wheel or finish. Exact duplicate sensation paths (including uncertainty flag) within the same check-in are suppressed, but different locations remain distinct. Ask about emotions once after body-first completion. No duplicate check-in records. Uncertainty and stopping at an intermediate layer remain valid.
 - Date/time automatically stored in ISO 8601 at first selection confirmation, displayed in browser local time in pt-BR (DD/MM/YYYY and hour/minute).
 - Settings only: scrollable chronological records (newest first), matching wheel-family colors and progressively tinted labels, combined records, deletion. Older notes retained read-only and collapsed.
-- Optional statistics, disabled by default and persisted locally. Settings offers 7-day, 30-day and all-time views, separate emotion/sensation counts, hierarchical drill-down. Counts represent recorded occurrences, not prevalence of lived feelings, diagnosis or clinical improvement. Combined entries count once in each relevant view. No normative targets or recovery scores.
+- Optional statistics, disabled by default and persisted locally. Settings offers 7-day, 30-day and all-time views, separate emotion/sensation counts, hierarchical drill-down. Counts represent recorded occurrences, not prevalence of lived feelings, diagnosis or clinical improvement. Combined entries count once in the emotional view; the physical view counts each distinct selected sensation and separately displays the number of moments. Legacy single-sensation records are supported. No normative targets or recovery scores.
 - No text input or mandatory ratings.
 
 ## Evidence
@@ -23,3 +23,5 @@ Training, assessment, adaptive plans, detailed clinical progress dashboard, clou
 ## Verification
 07ca8ef: initial wheel-only mobile browser tests passed.
 7fbb9f8: Edge Playwright 390×844 tests passed both yes/no flows, third body layer, optional location skip, single and paired records, uncertainty, timestamps, colored history, category/leaf counts, settings persistence and zero text fields; no JS errors. Real iPhone testing and clinical review pending. Records and preferences remain local.
+
+34c8c48: automated mobile browser tests passed multiple sensations in both directions, exact duplicate suppression, different body locations, skips, uncertainty, date/time, legacy compatibility, persisted history and separate physical sensation/moment totals. No JavaScript errors.
