@@ -90,8 +90,27 @@ const server=http.createServer((req,res)=>{
     await chooser.setFiles({name:'synthetic-backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
     await page.waitForFunction(()=>document.getElementById('backupStatus').textContent.includes('No new records'));
     assert.equal((await rows()).length,8);
+    // Adaptive physical location: 3 breathing patterns skip location; named sites are prefilled.
+    await btn('settingsBack');await btn('bodyTab');
+    const startBody=async()=>{await btn('another');await btn('bodyTab')};
+    const saveBody=async()=>{await btn('noOther');await btn('noOther');assert(await page.locator('#done').isVisible());return (await rows())[0].bodySensations[0]};
+    const breathing=await page.evaluate(()=>bodies.find(n=>n.name==='Respiração').children.map(n=>({pt:n.name,en:EN[n.name]})));
+    for(let i=0;i<breathing.length;i++){
+      if(i)await startBody();
+      await pick('Breathing');await pick(breathing[i].en);
+      assert(await page.locator('#confirm').isVisible());assert(!(await page.locator('#explore').isVisible()));
+      if(i===0){await btn('edit');assert(await page.locator('#explore').isVisible());assert.equal(await text('crumb'),'Breathing');await pick(breathing[i].en);await page.reload();await btn('resumeDraft');assert(await page.locator('#confirm').isVisible())}
+      const b=await saveBody();assert.deepEqual(b.path,['Respiração',breathing[i].pt]);
+    }
+    const fixed=await page.evaluate(()=>[['Tensão','Mandíbula tensa','Mandíbula'],['Outras','Estômago embrulhado','Abdômen']].map(p=>({pt:p,en:p.map(n=>EN[n])})));
+    for(const t of fixed){await startBody();await pick(t.en[0]);await pick(t.en[1]);assert(await page.locator('#confirm').isVisible());assert.match(await text('summaryPath'),new RegExp(t.en[2]));assert.deepEqual((await saveBody()).path,t.pt)}
+    await startBody();await btn('navSettings');await btn('langPT');await btn('settingsBack');await pick('Dor');await pick('Pontada');assert.equal(await text('question'),'Onde no corpo?');await pick('Olhos');assert.deepEqual((await saveBody()).path,['Dor','Pontada','Olhos']);
+    await startBody();await pick('Energia');await pick('Cansaço');assert.equal(await text('question'),'Onde no corpo?');await pick('Corpo inteiro');assert.deepEqual((await saveBody()).path,['Energia','Cansaço','Corpo inteiro']);
+    await startBody();await pick('Movimento');await pick('Formigamento');assert.equal(await text('question'),'Onde no corpo?');await btn('unsure');assert.deepEqual((await saveBody()).path,['Movimento','Formigamento']);
+    assert.equal((await rows()).length,16);
+    assert.deepEqual((await rows()).slice(-8),backup.records);
     assert.equal(errors.length,0,errors.join('; '));
-    console.log('PASS: '+coverage+' emotion nodes; bilingual content, offline draft recovery, multi-sensation record, date/id preservation, both wheel orders, colored guided moments, boredom, direct suggestions, full emotion wheel, body perception, separate stats, history, backup and duplicate-safe restore.');
+    console.log('PASS: '+coverage+' emotion nodes; bilingual content, offline draft recovery, multi-sensation record, date/id preservation, both wheel orders, colored guided moments, boredom, direct suggestions, full emotion wheel, body perception, separate stats, history, backup, duplicate-safe restore, adaptive body location, edit/recovery, localized sensations and preserved records.');
     await ctx.close();
   } finally {if(browser)await browser.close();server.close()}
 })().catch(err=>{console.error(err.stack);process.exitCode=1});
