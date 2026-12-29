@@ -25,3 +25,8 @@ Training, assessment, adaptive plans, detailed clinical progress dashboard, clou
 7fbb9f8: Edge Playwright 390×844 tests passed both yes/no flows, third body layer, optional location skip, single and paired records, uncertainty, timestamps, colored history, category/leaf counts, settings persistence and zero text fields; no JS errors. Real iPhone testing and clinical review pending. Records and preferences remain local.
 
 34c8c48: automated mobile browser tests passed multiple sensations in both directions, exact duplicate suppression, different body locations, skips, uncertainty, date/time, legacy compatibility, persisted history and separate physical sensation/moment totals. No JavaScript errors.
+
+## Local reliability and offline access (2026-12-29)
+- Wheel shell only is cached by the scope-limited service worker. Network-first navigation, cached page when offline. No caching of account pages, auth calls or user data by the worker. Requires successful first online load and browser support; cache and localStorage may be evicted by the browser.
+- Settings includes local JSON backup and restoration. Restore validates format/version and record fields, rejects invalid backups, preserves existing IDs, and adds only new records after confirmation. Backups include private information and are not encrypted. No upload or sync.
+- 7cdf00f: Edge/Playwright mobile viewport test passed offline reload, multiple-sensation recording and persistence, local history, export, restore, duplicates/conflicting IDs, malformed backup rejection, legacy records and recovery after clearing history. Native iOS/Android testing remains pending. Browser eviction and simultaneous multi-tab writes are not guaranteed against data loss.
