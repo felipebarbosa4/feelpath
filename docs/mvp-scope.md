@@ -53,3 +53,26 @@ Design decision: retain all prior paths and add a seventh navigation group "Outr
 
 ## Fast check-in design (2026-12-29)
 Product priority: approximately ten-second routine check-ins, not a time limit or a demonstrated human completion time. Direct Save on confirmation and partial selections; optional + Sensation and + Emotion, no mandatory follow-up. One full-sized wheel per active level, short questions and text alternatives. No required typing. Replace Other feelings navigation with Surprise, About me (guilt, shame, pride) and Boredom; add Admiration. Old record bytes remain unchanged; paths are normalized for display/counting, old draft indices migrated. About me is a navigation group, not a single named feeling. Optional action clues use short desire-based questions as non-diagnostic possibilities; save the moment without a named emotion at any time. No multiple emotions in one check-in in this release, to avoid complexity; evaluate with actual users. The 24 physical sensation location rules remain explicit. Tests at 86ff347 passed the regression suite, including 73 emotion nodes, 51 wheel views at each of three widths in both languages (306 total), offline, backup, existing records, migration and short routes: neutral 3 taps, fatigue 4, disappointment 4. Minimum measured wheel-label font at 320px was 11.3 CSS px; full-size text alternatives remain available. Native-device and human timing tests pending. W3C cognitive accessibility guidance: https://www.w3.org/WAI/WCAG2/supplemental/patterns/o5p03-manageable-quantity/ ; https://www.w3.org/WAI/WCAG2/supplemental/patterns/o8p03-complexity/ ; https://www.w3.org/WAI/tutorials/forms/ . No clinical efficacy or universal emotion hierarchy claimed.
+
+## Zoom navigation and optional wellbeing actions
+
+Restore concentric-wheel zoom (260 ms transition, reduced-motion preference respected) while retaining direct save, accessible list and the existing data schema. The physical-location selector remains a separate wheel for readability. 73 emotion options each have a bilingual action chosen from the guidance below. These are original short adaptations of general wellbeing guidance, not individually clinically validated emotion-to-action prescriptions. Related terms may share an action. Actions appear only after saving, with a source link, and no completion requirement. Fatigue/sleepiness and unclear moments also receive optional general self-care guidance; hydration is not a treatment for a specific emotion.
+
+Sources consulted (2026-12-29):
+- NHS, mindfulness: https://www.nhs.uk/mental-health/self-help/tips-and-support/mindfulness/
+- NHS, mental wellbeing: https://www.nhs.uk/mental-health/self-help/guides-tools-and-activities/five-steps-to-mental-wellbeing/
+- NHS, how to be happier: https://www.nhs.uk/mental-health/self-help/tips-and-support/how-to-be-happier/
+- NHS, anger: https://www.nhs.uk/mental-health/feelings-symptoms-behaviours/feelings-and-symptoms/anger/
+- NHS, breathing exercises for stress: https://www.nhs.uk/mental-health/self-help/guides-tools-and-activities/breathing-exercises-for-stress/
+- NHS, tackling worries: https://www.nhs.uk/every-mind-matters/mental-wellbeing-tips/self-help-cbt-techniques/tackling-your-worries/
+- NHS, low mood: https://www.nhs.uk/mental-health/feelings-symptoms-behaviours/feelings-and-symptoms/low-mood-sadness-depression/
+- NHS, grief: https://www.nhs.uk/mental-health/feelings-symptoms-behaviours/feelings-and-symptoms/grief-bereavement-loss/
+- NHS, loneliness: https://www.nhs.uk/every-mind-matters/lifes-challenges/loneliness/
+- NHS, change and uncertainty: https://www.nhs.uk/every-mind-matters/mental-wellbeing-tips/how-to-deal-with-change/
+- WHO, Doing What Matters in Times of Stress: https://www.who.int/publications/i/item/9789240003927
+- UC Berkeley Greater Good in Action, gratitude letter: https://ggia.berkeley.edu/practice/gratitude_letter
+- UC Berkeley Greater Good in Action, self-compassionate letter: https://ggia.berkeley.edu/practice/self_compassionate_letter
+- NHS, tiredness and fatigue: https://www.nhs.uk/symptoms/tiredness-and-fatigue/
+- NHS, water and hydration: https://www.nhs.uk/live-well/eat-well/food-guidelines-and-food-labels/water-drinks-nutrition/
+
+Regression at 690cfd3 passed: 73 bilingual emotion options with action-source coverage, zoomed selection, direct save, multi-sensation, offline, history, stats, backup, existing records and 306 wheel views. Some small labels remain (minimum measured 7.6 CSS px at 320px viewport); list mode is available. Real-device, human timing, and independent clinical review remain pending.
