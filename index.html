@@ -12,7 +12,7 @@ header{padding:0 0 10px;border:0;min-height:48px}
 #navSettings{border-radius:14px;background:#fff;border:1px solid var(--line);width:44px;height:44px;padding:8px}
 #navSettings svg{width:21px;height:21px}
 button{border-color:var(--line);border-radius:13px;background:var(--surface);font-weight:550;line-height:1.25}
-button:active{filter:brightness(.96)}button.primary{background:var(--accent);color:white;border-color:var(--accent);font-weight:700;min-height:48px}
+h1[tabindex="-1"]:focus{outline:none}button:active{filter:brightness(.96)}button.primary{background:var(--accent);color:white;border-color:var(--accent);font-weight:700;min-height:48px}
 button.secondary{background:#e9f0eb;color:var(--accent);border-color:#d1e0d5}
 button.quiet{background:#eef2ee;border:1px solid #e0e8e1;text-decoration:none;color:var(--accent);font-weight:600}
 h1{font-size:clamp(25px,6vw,31px);letter-spacing:-.65px;margin:12px 0 8px;font-weight:730;line-height:1.13}
@@ -47,7 +47,7 @@ h2{font-size:19px;letter-spacing:-.3px}
 #settings .backup-tools{margin-top:18px;padding-top:15px}
 footer{font-size:11px;text-align:center;color:#687a70;margin-top:14px}
 @media(max-width:650px){main{padding:10px 14px max(16px,env(safe-area-inset-bottom))}.wheelbox svg{width:min(100%,360px,47svh);max-height:none}.panel{padding:15px}.brand{font-size:23px}.brand-lockup img{width:29px;height:29px}.tabs{margin-bottom:10px}}
-@media(max-height:690px) and (max-width:650px){main{padding-top:6px}header{padding-bottom:4px}.wheelbox svg{width:min(100%,40svh,330px)}#explore #question{font-size:24px;margin:7px 0 3px}#pending{margin:1px 0 4px}.tabs{margin-bottom:5px}footer{margin-top:9px}}
+@media(max-height:690px) and (max-width:650px){main{padding-top:6px}header{padding-bottom:4px}.wheelbox svg{width:min(100%,48svh,360px)}#explore #question{font-size:24px;margin:7px 0 3px}#pending{margin:1px 0 4px}.tabs{margin-bottom:5px}footer{margin-top:9px}}
 </style></head><body><main>
 <header><div class="brand-lockup"><img src="./icons/wheel-v2-48.png" alt="" width="32" height="32"><div class="brand">Alexi<span>thymia</span></div></div><button id="navSettings" aria-label="Configurações" title="Configurações"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 2h4l.6 3 2 .9 2.6-1.7 2.8 2.8-1.7 2.6.9 2.4 2.8.6v4l-3 .6-.9 2 1.7 2.6-2.8 2.8-2.6-1.7-2.4.9-.6 2.8h-4l-.6-3-2-.9-2.6 1.7-2.8-2.8 1.7-2.6-.9-2.4L0 16v-4l3-.6.9-2L2.2 6.8 5 4l2.6 1.7 2.4-.9z" transform="translate(2 0) scale(.83)"/><circle cx="12" cy="12" r="3.1"/></svg></button></header>
 <noscript><p>Abra em um navegador com JavaScript habilitado para usar a roda.</p></noscript>
@@ -130,7 +130,7 @@ if(mode==='body'&&picked.length===2&&bodyLocationRule()||mode==='emotion'&&emoti
 show('explore');committed=false;unknown=false;
 const level=picked.length,en=language==='en',isBody=mode==='body',path=names(),draft=hasDraft();$('wheelView').hidden=false;$('listView').hidden=true;
 $('wheelTabs').hidden=draft;$('wheelNote').hidden=true;
-$('skipSecond').hidden=!draft;$('skipSecond').textContent=en?'Save so far':'Salvar registro';
+$('skipSecond').hidden=!draft;$('skipSecond').textContent=en?'Save record':'Salvar registro';
 $('emotionTab').setAttribute('aria-pressed',String(!isBody));$('bodyTab').setAttribute('aria-pressed',String(isBody));
 $('question').textContent=isBody?(level===0?(en?'What do you feel in your body?':'O que sente no corpo?'):level===1?(en?'Which sensation?':'Qual sensação?'):(en?'Where?':'Onde?')):(level===0?(en?'How do you feel?':'Como se sente?'):(en?'Which fits?':'Qual combina?'));
 $('crumb').textContent=path.map(tr).join(' › ');$('crumb').hidden=!path.length;
@@ -148,7 +148,7 @@ svg.append(el('circle',{r:49,fill:'#eaf0eb'}));const center=el('g',{'aria-hidden
 svg.setAttribute('viewBox','-270 -270 540 540');
 $('choices').replaceChildren();nodes.forEach((n,i)=>{const b=document.createElement('button'),dot=document.createElement('span'),t=document.createElement('span'),name=document.createElement('strong'),desc=document.createElement('small'),arrow=document.createElement('span');b.className='choice';b.style.setProperty('--c',n.color||color);dot.className='dot';name.textContent=tr(n.name);desc.textContent=tr(n.desc);t.append(name,desc);arrow.className='arrow';arrow.textContent='›';b.append(dot,t,arrow);b.onclick=()=>select(i);$('choices').append(b)});syncWheelView();persistDraft()
 }
-function syncWheelView(){const en=language==='en';$('wheelView').hidden=listMode;$('listView').hidden=!listMode;$('viewToggle').textContent=listMode?(en?'View wheel':'Ver roda'):(en?'View list':'Ver lista');$('viewToggle').setAttribute('aria-expanded',String(listMode));}
+function syncWheelView(){const en=language==='en',layout=$('wheelView').parentElement;$('wheelView').hidden=listMode;$('listView').hidden=!listMode;$('viewToggle').textContent=listMode?(en?'View wheel':'Ver roda'):(en?'View list':'Ver lista');$('viewToggle').setAttribute('aria-expanded',String(listMode));if(listMode)layout.before($('wheelTools'),$('wheelActions'));else layout.after($('wheelTools'),$('wheelActions'));}
 $('viewToggle').onclick=()=>{listMode=!listMode;syncWheelView();};
 function hasDraft(){return !!draftMoment||!!draftEmotion||draftBodies.length>0}
 function nextWheel(next){mode=next;picked=[];unknown=false;reviewStage='current';render();focusStep()}
