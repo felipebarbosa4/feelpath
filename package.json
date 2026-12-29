@@ -1,0 +1,1 @@
+{"name":"alexithymia-web","version":"0.1.0","private":true,"dependencies":{"@supabase/supabase-js":"2.121.0"},"devDependencies":{"esbuild":"0.28.2"}}
