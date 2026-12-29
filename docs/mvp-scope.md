@@ -33,3 +33,6 @@ Training, assessment, adaptive plans, detailed clinical progress dashboard, clou
 
 ## Optional expression examples (2026-12-29)
 Owner requested examples of how to communicate each identified emotion at work, in family and in relationships. After saving an emotional check-in, show three optional original examples in the selected language. Covers 60 emotion nodes in Portuguese and English (360 examples), plus uncertainty fallback. Physical-only entries do not show emotion suggestions. No typing, external calls, new saved personal data or mandatory steps; user may return directly to wheel. Examples are educational, not clinically validated, and include a safety/appropriateness reminder. Commit d683f5e: Playwright verified every node and language, real save, language switch, unchanged records, body-only exclusion, uncertainty and offline operation. Real-device and professional review pending.
+
+## Installable web application (2026-12-29)
+PWA manifest, standalone display, home-screen icons and bilingual installation instructions in Settings. Offline cache includes only public shell and explicit installation assets. No user data or account pages cached. Installation is browser/OS dependent; backup before installing because browser and standalone storage may differ. No store publication or cloud sync.\n
