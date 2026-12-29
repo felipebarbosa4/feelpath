@@ -27,20 +27,20 @@ const server=http.createServer((req,res)=>{
     const rows=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('feelpath.entries.v1')||'[]'));
     const draft=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('alexithymia.draft.v1')||'null'));
     await page.goto(base);await page.waitForFunction(()=>navigator.serviceWorker.controller);
-    assert.equal(await text('question'),'Como você está se sentindo?');
+    assert.equal(await text('question'),'Como se sente?');
     const coverage=await page.evaluate(()=>{
       let nodes=0;
       function scan(list){for(const n of list){nodes++;if(!EN[n.name]||!EN[n.desc]||!EXPRESSIONS[n.name]||!EXPLANATIONS[n.name])throw Error('Missing emotional content: '+n.name);for(const lang of ['pt','en'])if(EXPRESSIONS[n.name][lang].length!==3||!EXPLANATIONS[n.name][lang])throw Error('Incomplete localized content: '+n.name);if(n.children)scan(n.children)}}
       scan(emotions);return nodes;
     });
-    assert.equal(coverage,71);
+    assert.equal(coverage,73);
     await pick('Raiva');await pick('Frustração');await pick('Decepção');
     const original=await draft();assert(original.recordDate);
     await btn('yesOther');await pick('Dor');await pick('Pontada');await pick('Olhos');
     await btn('yesOther');await pick('Tensão');
     await ctx.setOffline(true);await page.reload();
     assert(await page.locator('#recover').isVisible());
-    await btn('resumeDraft');await pick('Pressão ou aperto');await pick('Mandíbula');await btn('noOther');
+    await btn('resumeDraft');await pick('Pressão ou aperto');await pick('Mandíbula');await btn('save');
     assert(await page.locator('#done').isVisible());assert.equal(await draft(),null);
     assert.equal(await text('emotionExplanationTitle'),'Entendendo: Decepção');
     assert.equal(await page.locator('#expressionExamples .expression-card').count(),3);
@@ -50,7 +50,7 @@ const server=http.createServer((req,res)=>{
     await btn('navSettings');await btn('langEN');await btn('settingsBack');
     assert.equal(await text('emotionExplanationTitle'),'Understanding: Disappointment');
     assert.deepEqual(await rows(),[first]);
-    await btn('another');await btn('bodyTab');await pick('Pain');await pick('Sharp pain');await pick('Eyes');await btn('noOther');await btn('yesOther');await pick('Other feelings');await pick('Guilt');await pick('Remorse');await btn('save');
+    await btn('another');await btn('bodyTab');await pick('Pain');await pick('Sharp pain');await pick('Eyes');await btn('addEmotion');await pick('About me');await pick('Guilt');await pick('Remorse');await btn('save');
     assert.equal((await rows()).length,2);
     await btn('another');await btn('unsure');
     const chooseMoment=label=>page.locator('#momentChoices button').getByText(label,{exact:true}).click();
@@ -65,14 +65,14 @@ const server=http.createServer((req,res)=>{
     assert.equal(await text('emotionExplanationTitle'),'Neutral, nothing in particular');
     const neutral=(await rows())[0];assert.equal(neutral.type,'moment');assert.equal(neutral.moment,'neutral');assert.equal(neutral.bodyStatus,'none');assert.equal(neutral.emotion,'');assert.equal(neutral.path.length,0);
     await btn('another');await btn('unsure');await chooseMoment('I can’t tell');await chooseMoment('Physical sensations');await chooseMoment('Yes');
-    await pick('Pain');await pick('Sharp pain');await pick('Eyes');await btn('noOther');
+    await pick('Pain');await pick('Sharp pain');await pick('Eyes');await btn('save');
     const unclear=(await rows())[0];assert.equal(unclear.type,'moment');assert.equal(unclear.moment,'unclear');assert.equal(unclear.bodySensations.length,1);
     await btn('another');await btn('unsure');await chooseMoment('I feel empty');await chooseMoment('Physical sensations');await chooseMoment('Not sure');
     assert.equal((await rows())[0].bodyStatus,'unclear');
     await btn('another');await btn('unsure');await chooseMoment('Neutral, nothing in particular');await chooseMoment('Boredom');
-    assert.equal(await text('selected'),'Boredom');await btn('noOther');
-    const bored=(await rows())[0];assert.equal(bored.type,'emotion');assert.equal(bored.emotion,'Tédio');assert.deepEqual(bored.path,['Outros sentimentos','Tédio']);assert(!Object.hasOwn(bored,'moment'));assert.equal(await text('emotionExplanationTitle'),'Understanding: Boredom');
-    await btn('another');await btn('unsure');await chooseMoment('Pleasant');await chooseMoment('Emotion wheel');await pick('Joy');await pick('Connection');await pick('Gratitude');await btn('noOther');
+    assert.equal(await text('selected'),'Boredom');await btn('save');
+    const bored=(await rows())[0];assert.equal(bored.type,'emotion');assert.equal(bored.emotion,'Tédio');assert.deepEqual(bored.path,['Tédio']);assert(!Object.hasOwn(bored,'moment'));assert.equal(await text('emotionExplanationTitle'),'Understanding: Boredom');
+    await btn('another');await btn('unsure');await chooseMoment('Pleasant');await chooseMoment('Emotion wheel');await pick('Joy');await pick('Connection');await pick('Gratitude');await btn('save');
     assert.equal((await rows())[0].emotion,'Gratidão');
     await btn('another');await btn('unsure');await chooseMoment('Unpleasant');await chooseMoment('Save moment only');
     assert.equal((await rows())[0].type,'moment');assert.equal((await rows())[0].bodyStatus,'notChecked');
@@ -93,7 +93,7 @@ const server=http.createServer((req,res)=>{
     // Adaptive physical location: 3 breathing patterns skip location; named sites are prefilled.
     await btn('settingsBack');await btn('bodyTab');
     const startBody=async()=>{await btn('another');await btn('bodyTab')};
-    const saveBody=async()=>{await btn('noOther');await btn('noOther');assert(await page.locator('#done').isVisible());return (await rows())[0].bodySensations[0]};
+    const saveBody=async()=>{await btn('save');assert(await page.locator('#done').isVisible());return (await rows())[0].bodySensations[0]};
     const breathing=await page.evaluate(()=>bodies.find(n=>n.name==='Respiração').children.map(n=>({pt:n.name,en:EN[n.name]})));
     for(let i=0;i<breathing.length;i++){
       if(i)await startBody();
@@ -104,11 +104,11 @@ const server=http.createServer((req,res)=>{
     }
     const fixed=await page.evaluate(()=>[['Tensão','Mandíbula tensa','Mandíbula'],['Outras','Estômago embrulhado','Abdômen']].map(p=>({pt:p,en:p.map(n=>EN[n])})));
     for(const t of fixed){await startBody();await pick(t.en[0]);await pick(t.en[1]);assert(await page.locator('#confirm').isVisible());assert.match(await text('summaryPath'),new RegExp(t.en[2]));assert.deepEqual((await saveBody()).path,t.pt)}
-    await startBody();await btn('navSettings');await btn('langPT');await btn('settingsBack');await pick('Dor');await pick('Pontada');assert.equal(await text('question'),'Onde no corpo?');await pick('Olhos');assert.deepEqual((await saveBody()).path,['Dor','Pontada','Olhos']);
+    await startBody();await btn('navSettings');await btn('langPT');await btn('settingsBack');await pick('Dor');await pick('Pontada');assert.equal(await text('question'),'Onde?');await pick('Olhos');assert.deepEqual((await saveBody()).path,['Dor','Pontada','Olhos']);
     await startBody();await pick('Energia');await pick('Cansaço');assert(await page.locator('#confirm').isVisible());assert.deepEqual((await saveBody()).path,['Energia','Cansaço']);
-    await startBody();await pick('Movimento');await pick('Formigamento');assert.equal(await text('question'),'Onde no corpo?');await btn('unsure');assert.deepEqual((await saveBody()).path,['Movimento','Formigamento']);
+    await startBody();await pick('Movimento');await pick('Formigamento');assert.equal(await text('question'),'Onde?');await btn('stop');assert.deepEqual((await rows())[0].bodySensations[0].path,['Movimento','Formigamento']);
     await startBody();await pick('Energia');await pick('Sonolência');assert(await page.locator('#confirm').isVisible());assert.match(await text('summaryPath'),/Sonolência/);
-    await btn('yesOther');await pick('Energia');await pick('Cansaço');assert(await page.locator('#confirm').isVisible());await btn('noOther');await btn('noOther');
+    await btn('yesOther');await pick('Energia');await pick('Cansaço');assert(await page.locator('#confirm').isVisible());await btn('save');
     assert.deepEqual((await rows())[0].bodySensations.map(b=>b.path),[['Energia','Sonolência'],['Energia','Cansaço']]);
     await startBody();await btn('navSettings');await btn('langEN');await btn('settingsBack');await pick('Energy');await pick('Sleepiness');assert(await page.locator('#confirm').isVisible());
     assert.deepEqual((await saveBody()).path,['Energia','Sonolência']);
@@ -119,14 +119,23 @@ const server=http.createServer((req,res)=>{
     assert.deepEqual(rules.filter(r=>r.rule==='skip').map(r=>r.name),expectedSkip);
     // Exercise every body leaf in the actual UI, without saving additional entries.
     await startBody();await btn('navSettings');await btn('langPT');await btn('settingsBack');
-    for(const r of rules){await page.evaluate(()=>start('body'));await pick(r.root);await pick(r.name);if(r.rule==='ask'){assert.equal(await text('question'),'Onde no corpo?');assert(await page.locator('#explore').isVisible())}else{assert(await page.locator('#confirm').isVisible());if(r.rule!=='skip')assert((await text('summaryPath')).includes(r.rule));}}
+    for(const r of rules){await page.evaluate(()=>start('body'));await pick(r.root);await pick(r.name);if(r.rule==='ask'){assert.equal(await text('question'),'Onde?');assert(await page.locator('#explore').isVisible())}else{assert(await page.locator('#confirm').isVisible());if(r.rule!=='skip')assert((await text('summaryPath')).includes(r.rule));}}
     await page.evaluate(()=>start('emotion'));await btn('unsure');await chooseMoment('Neutro, nada em especial');assert((await page.locator('#momentChoices .moment-suggestion').first().innerText()).includes('Calma'));assert(await page.locator('#momentChoices .moment-suggestion small').count()>=3);
-    await page.evaluate(()=>start('body'));await btn('unsure');assert.equal(await text('selected'),'Sensação indefinida');await btn('noOther');await btn('noOther');
+    await page.evaluate(()=>start('body'));await btn('unsure');assert.equal(await text('selected'),'Sensação indefinida');await btn('save');
     const uncertain=(await rows())[0];assert.equal(uncertain.bodySensations[0].path.length,0);assert(uncertain.bodySensations[0].uncertain);
     await btn('another');await btn('navSettings');await btn('openStats');await btn('statBody');assert((await text('statContent')).includes('Momentos com sensações não identificadas:'));
     assert.equal(await page.evaluate(()=>recordPaths(records()[0]).bodies.filter(namedBody).length),0);
     assert.equal((await rows()).length,19);
     assert.deepEqual((await rows()).slice(-8),backup.records);
+    // A saved partial emotion requires no further questions.
+    await page.evaluate(()=>start('emotion'));await pick('Calma');await btn('stop');assert(await page.locator('#done').isVisible());assert.deepEqual((await rows())[0].path,['Calma']);
+    // Recovery migrates old category indices without changing the selected feeling.
+    await page.evaluate(()=>{const time=new Date().toISOString();localStorage.setItem('alexithymia.draft.v1',JSON.stringify({version:1,id:'legacy-draft-guilt',mode:'emotion',picked:[6,1,0],unknown:false,draftEmotion:null,draftMoment:null,draftBodies:[],reviewStage:'current',recordDate:time,screen:'confirm',savedAt:time}))});await page.reload();await btn('resumeDraft');assert.equal(await text('selected'),'Remorso');await btn('save');assert.deepEqual((await rows())[0].path,['Sobre mim','Culpa','Remorso']);
+    assert.equal(await page.evaluate(()=>modernEmotionPath(['Outros sentimentos','Tédio']).join('/')),'Tédio');
+    // Test the common short paths, count actual click actions; no timer is imposed on the person.
+    await page.evaluate(()=>start('emotion'));let t=Date.now();await btn('unsure');await chooseMoment('Neutro, nada em especial');await chooseMoment('Salvar só o momento');console.log('Neutral: 3 taps, automated '+(Date.now()-t)+'ms');
+    await btn('another');t=Date.now();await btn('bodyTab');await pick('Energia');await pick('Cansaço');await btn('save');console.log('Fatigue: 4 taps, automated '+(Date.now()-t)+'ms');
+    await btn('another');t=Date.now();await pick('Raiva');await pick('Frustração');await pick('Decepção');await btn('save');console.log('Disappointment: 4 taps, automated '+(Date.now()-t)+'ms');
     assert.equal(errors.length,0,errors.join('; '));
     console.log('PASS: '+coverage+' emotion nodes; bilingual content, offline draft recovery, multi-sensation record, date/id preservation, both wheel orders, colored guided moments, boredom, direct suggestions, full emotion wheel, body perception, separate stats, history, backup, duplicate-safe restore, adaptive body location, edit/recovery, localized sensations and preserved records.');
     await ctx.close();
