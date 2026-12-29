@@ -105,14 +105,27 @@ const server=http.createServer((req,res)=>{
     const fixed=await page.evaluate(()=>[['Tensão','Mandíbula tensa','Mandíbula'],['Outras','Estômago embrulhado','Abdômen']].map(p=>({pt:p,en:p.map(n=>EN[n])})));
     for(const t of fixed){await startBody();await pick(t.en[0]);await pick(t.en[1]);assert(await page.locator('#confirm').isVisible());assert.match(await text('summaryPath'),new RegExp(t.en[2]));assert.deepEqual((await saveBody()).path,t.pt)}
     await startBody();await btn('navSettings');await btn('langPT');await btn('settingsBack');await pick('Dor');await pick('Pontada');assert.equal(await text('question'),'Onde no corpo?');await pick('Olhos');assert.deepEqual((await saveBody()).path,['Dor','Pontada','Olhos']);
-    await startBody();await pick('Energia');await pick('Cansaço');assert.equal(await text('question'),'Onde no corpo?');await pick('Corpo inteiro');assert.deepEqual((await saveBody()).path,['Energia','Cansaço','Corpo inteiro']);
+    await startBody();await pick('Energia');await pick('Cansaço');assert(await page.locator('#confirm').isVisible());assert.deepEqual((await saveBody()).path,['Energia','Cansaço']);
     await startBody();await pick('Movimento');await pick('Formigamento');assert.equal(await text('question'),'Onde no corpo?');await btn('unsure');assert.deepEqual((await saveBody()).path,['Movimento','Formigamento']);
     await startBody();await pick('Energia');await pick('Sonolência');assert(await page.locator('#confirm').isVisible());assert.match(await text('summaryPath'),/Sonolência/);
-    await btn('yesOther');await pick('Energia');await pick('Cansaço');await pick('Corpo inteiro');await btn('noOther');await btn('noOther');
-    assert.deepEqual((await rows())[0].bodySensations.map(b=>b.path),[['Energia','Sonolência'],['Energia','Cansaço','Corpo inteiro']]);
+    await btn('yesOther');await pick('Energia');await pick('Cansaço');assert(await page.locator('#confirm').isVisible());await btn('noOther');await btn('noOther');
+    assert.deepEqual((await rows())[0].bodySensations.map(b=>b.path),[['Energia','Sonolência'],['Energia','Cansaço']]);
     await startBody();await btn('navSettings');await btn('langEN');await btn('settingsBack');await pick('Energy');await pick('Sleepiness');assert(await page.locator('#confirm').isVisible());
     assert.deepEqual((await saveBody()).path,['Energia','Sonolência']);
     assert.equal((await rows()).length,18);
+    const rules=await page.evaluate(()=>bodies.flatMap(n=>n.children.map(c=>({root:n.name,name:c.name,rule:BODY_LOCATION[c.name]}))));
+    assert.equal(rules.length,24);assert(rules.every(r=>r.rule));
+    const expectedSkip=['Cansaço','Leveza','Peso no corpo','Sonolência','Inquietação','Respiração rápida','Respiração lenta','Respiração habitual'];
+    assert.deepEqual(rules.filter(r=>r.rule==='skip').map(r=>r.name),expectedSkip);
+    // Exercise every body leaf in the actual UI, without saving additional entries.
+    await startBody();await btn('navSettings');await btn('langPT');await btn('settingsBack');
+    for(const r of rules){await page.evaluate(()=>start('body'));await pick(r.root);await pick(r.name);if(r.rule==='ask'){assert.equal(await text('question'),'Onde no corpo?');assert(await page.locator('#explore').isVisible())}else{assert(await page.locator('#confirm').isVisible());if(r.rule!=='skip')assert((await text('summaryPath')).includes(r.rule));}}
+    await page.evaluate(()=>start('emotion'));await btn('unsure');await chooseMoment('Neutro, nada em especial');assert((await page.locator('#momentChoices .moment-suggestion').first().innerText()).includes('Calma'));assert(await page.locator('#momentChoices .moment-suggestion small').count()>=3);
+    await page.evaluate(()=>start('body'));await btn('unsure');assert.equal(await text('selected'),'Sensação indefinida');await btn('noOther');await btn('noOther');
+    const uncertain=(await rows())[0];assert.equal(uncertain.bodySensations[0].path.length,0);assert(uncertain.bodySensations[0].uncertain);
+    await btn('another');await btn('navSettings');await btn('openStats');await btn('statBody');assert((await text('statContent')).includes('Momentos com sensações não identificadas:'));
+    assert.equal(await page.evaluate(()=>recordPaths(records()[0]).bodies.filter(namedBody).length),0);
+    assert.equal((await rows()).length,19);
     assert.deepEqual((await rows()).slice(-8),backup.records);
     assert.equal(errors.length,0,errors.join('; '));
     console.log('PASS: '+coverage+' emotion nodes; bilingual content, offline draft recovery, multi-sensation record, date/id preservation, both wheel orders, colored guided moments, boredom, direct suggestions, full emotion wheel, body perception, separate stats, history, backup, duplicate-safe restore, adaptive body location, edit/recovery, localized sensations and preserved records.');
