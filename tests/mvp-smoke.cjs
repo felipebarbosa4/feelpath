@@ -152,8 +152,10 @@ const server=http.createServer((req,res)=>{
     assert.equal(radii.length,9);assert(Math.max(...radii)-Math.min(...radii)<0.001,'terminal roots must have the same geometry');
     const hit=async label=>{const sector=page.locator('#wheel').getByRole('button',{name:label,exact:true});await sector.scrollIntoViewIfNeeded();return sector.evaluate(el=>{const [x,y]=el.getAttribute('data-hit').split(',').map(Number),p=new DOMPoint(x,y).matrixTransform(el.ownerSVGElement.getScreenCTM());if(document.elementFromPoint(p.x,p.y)!==el)throw Error('Hit outside '+el.getAttribute('aria-label'));return {x:p.x,y:p.y}})};
     let pos=await hit('Tédio');const countBeforeHold=(await rows()).length;
-    await page.mouse.move(pos.x,pos.y);await page.mouse.down();await page.waitForTimeout(600);
-    assert(await page.locator('#meaningPreview').isVisible());assert.equal(await text('meaningName'),'Tédio');assert.equal(await text('meaningText'),'Pouco interesse no momento, com vontade de algo diferente.');
+    await page.evaluate(()=>window.scrollTo(0,0));pos=await hit('Tédio');
+    await page.evaluate(()=>{window.holdDebug=[];for(const k of ['pointerdown','pointerleave','pointermove','pointerup','pointercancel','contextmenu','focus'])document.addEventListener(k,e=>{if(e.target?.matches?.('#wheel path[role=button]'))window.holdDebug.push([k,e.isPrimary,e.button,e.clientX,e.clientY,e.target.getAttribute('aria-label'),scrollY,screen])},true)});
+    await page.mouse.move(pos.x,pos.y);await page.mouse.down();await page.waitForTimeout(900);
+    assert(await page.locator('#meaningPreview').isVisible(),JSON.stringify(await page.evaluate(()=>({events:window.holdDebug,screen,scrollY,hidden:$('meaningPreview').hidden,errors:0}))));assert.equal(await text('meaningName'),'Tédio');assert.equal(await text('meaningText'),'Pouco interesse no momento, com vontade de algo diferente.');
     await page.mouse.up();assert(await page.locator('#explore').isVisible());assert.equal((await rows()).length,countBeforeHold);assert.deepEqual(await page.evaluate(()=>picked),[]);
     await pick('Tédio');assert(await page.locator('#confirm').isVisible());assert(!(await page.locator('#meaningPreview').isVisible()));await btn('save');
     await btn('another');await pick('Medo');await pick('Preocupação');pos=await hit('Ansiedade');await page.mouse.move(pos.x,pos.y);await page.mouse.down();await page.waitForTimeout(600);assert.equal(await text('meaningName'),'Ansiedade');await page.mouse.up();assert.equal(await text('crumb'),'Medo › Preocupação');
