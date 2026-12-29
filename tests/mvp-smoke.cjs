@@ -107,7 +107,12 @@ const server=http.createServer((req,res)=>{
     await startBody();await btn('navSettings');await btn('langPT');await btn('settingsBack');await pick('Dor');await pick('Pontada');assert.equal(await text('question'),'Onde no corpo?');await pick('Olhos');assert.deepEqual((await saveBody()).path,['Dor','Pontada','Olhos']);
     await startBody();await pick('Energia');await pick('Cansaço');assert.equal(await text('question'),'Onde no corpo?');await pick('Corpo inteiro');assert.deepEqual((await saveBody()).path,['Energia','Cansaço','Corpo inteiro']);
     await startBody();await pick('Movimento');await pick('Formigamento');assert.equal(await text('question'),'Onde no corpo?');await btn('unsure');assert.deepEqual((await saveBody()).path,['Movimento','Formigamento']);
-    assert.equal((await rows()).length,16);
+    await startBody();await pick('Energia');await pick('Sonolência');assert(await page.locator('#confirm').isVisible());assert.match(await text('summaryPath'),/Sonolência/);
+    await btn('yesOther');await pick('Energia');await pick('Cansaço');await pick('Corpo inteiro');await btn('noOther');await btn('noOther');
+    assert.deepEqual((await rows())[0].bodySensations.map(b=>b.path),[['Energia','Sonolência'],['Energia','Cansaço','Corpo inteiro']]);
+    await startBody();await btn('navSettings');await btn('langEN');await btn('settingsBack');await pick('Energy');await pick('Sleepiness');assert(await page.locator('#confirm').isVisible());
+    assert.deepEqual((await saveBody()).path,['Energia','Sonolência']);
+    assert.equal((await rows()).length,18);
     assert.deepEqual((await rows()).slice(-8),backup.records);
     assert.equal(errors.length,0,errors.join('; '));
     console.log('PASS: '+coverage+' emotion nodes; bilingual content, offline draft recovery, multi-sensation record, date/id preservation, both wheel orders, colored guided moments, boredom, direct suggestions, full emotion wheel, body perception, separate stats, history, backup, duplicate-safe restore, adaptive body location, edit/recovery, localized sensations and preserved records.');
