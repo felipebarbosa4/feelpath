@@ -23,7 +23,7 @@ const server=http.createServer((req,res)=>{
     const base='http://127.0.0.1:'+server.address().port+'/feelpath/';
     const btn=id=>page.locator('#'+id).click();
     const pick=async name=>{if(await page.locator('#listView').isVisible()){await page.locator('#choices button').filter({has:page.locator('strong',{hasText:new RegExp('^'+name+'$')})}).click();return}
-      const sector=page.locator('#wheel path[role=button]').and(page.locator('#wheel').getByRole('button',{name,exact:true}));await sector.scrollIntoViewIfNeeded();const point=await sector.evaluate(el=>{const paths=[...el.ownerSVGElement.querySelectorAll('path[role=button]')],i=paths.indexOf(el),angle=(-120+(i+.5)*360/paths.length)*Math.PI/180;const p=new DOMPoint(158*Math.cos(angle),158*Math.sin(angle)).matrixTransform(el.ownerSVGElement.getScreenCTM());return {x:p.x,y:p.y}});await page.mouse.click(point.x,point.y);};
+      const sector=page.locator('#wheel path[role=button]').and(page.locator('#wheel').getByRole('button',{name,exact:true}));await sector.scrollIntoViewIfNeeded();const point=await sector.evaluate(el=>{const [x,y]=el.getAttribute('data-hit').split(',').map(Number);const p=new DOMPoint(x,y).matrixTransform(el.ownerSVGElement.getScreenCTM());return {x:p.x,y:p.y}});await page.mouse.click(point.x,point.y);};
     const text=id=>page.locator('#'+id).innerText();
     const rows=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('feelpath.entries.v1')||'[]'));
     const draft=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('alexithymia.draft.v1')||'null'));
@@ -34,8 +34,9 @@ const server=http.createServer((req,res)=>{
       function scan(list){for(const n of list){nodes++;if(!EN[n.name]||!EN[n.desc]||!EXPRESSIONS[n.name]||!EXPLANATIONS[n.name])throw Error('Missing emotional content: '+n.name);for(const lang of ['pt','en'])if(EXPRESSIONS[n.name][lang].length!==3||!EXPLANATIONS[n.name][lang])throw Error('Incomplete localized content: '+n.name);if(n.children)scan(n.children)}}
       scan(emotions);return nodes;
     });
-    assert.equal(coverage,73);
-    await pick('Raiva');await pick('Frustração');await pick('Decepção');
+    assert.equal(coverage,73);assert.equal(await page.evaluate(()=>Object.keys(FEELING_ACTIONS).length),73);
+    assert(await page.evaluate(()=>{let ok=true;function walk(ns){for(const n of ns){const a=FEELING_ACTIONS[n.name];ok&&=!!(a?.pt&&a?.en&&ACTION_SOURCES[a.source]?.[1]);if(n.children)walk(n.children)}}walk(emotions);return ok}));
+    await pick('Raiva');assert(await page.evaluate(()=>svg.viewBox.baseVal.width<540));await pick('Frustração');assert(await page.evaluate(()=>svg.viewBox.baseVal.width<540));await pick('Decepção');
     const original=await draft();assert(original.recordDate);
     await btn('yesOther');await pick('Dor');await pick('Pontada');await pick('Olhos');
     await btn('yesOther');await pick('Tensão');
@@ -43,13 +44,13 @@ const server=http.createServer((req,res)=>{
     assert(await page.locator('#recover').isVisible());
     await btn('resumeDraft');await pick('Pressão ou aperto');await pick('Mandíbula');await btn('save');
     assert(await page.locator('#done').isVisible());assert.equal(await draft(),null);
-    assert.equal(await text('emotionExplanationTitle'),'Entendendo: Decepção');
+    assert.equal(await text('emotionExplanationTitle'),'Entendendo: Decepção');assert(await page.locator('#actionSuggestion').isVisible());assert.match(await text('actionText'),/pequeno passo/);assert.match(await page.locator('#actionSource').getAttribute('href'),/nhs.uk/);
     assert.equal(await page.locator('#expressionExamples .expression-card').count(),3);
     const first=(await rows())[0];
     assert.equal(first.id,original.id);assert.equal(first.date,original.recordDate);
     assert.equal(first.bodySensations.length,2);
     await btn('navSettings');await btn('langEN');await btn('settingsBack');
-    assert.equal(await text('emotionExplanationTitle'),'Understanding: Disappointment');
+    assert.equal(await text('emotionExplanationTitle'),'Understanding: Disappointment');assert.match(await text('actionText'),/small step/);
     assert.deepEqual(await rows(),[first]);
     await btn('another');await btn('bodyTab');await pick('Pain');await pick('Sharp pain');await pick('Eyes');await btn('addEmotion');await pick('About me');await pick('Guilt');await pick('Remorse');await btn('save');
     assert.equal((await rows()).length,2);
@@ -112,7 +113,7 @@ const server=http.createServer((req,res)=>{
     await btn('yesOther');await pick('Energia');await pick('Cansaço');assert(await page.locator('#confirm').isVisible());await btn('save');
     assert.deepEqual((await rows())[0].bodySensations.map(b=>b.path),[['Energia','Sonolência'],['Energia','Cansaço']]);
     await startBody();await btn('navSettings');await btn('langEN');await btn('settingsBack');await pick('Energy');await pick('Sleepiness');assert(await page.locator('#confirm').isVisible());
-    assert.deepEqual((await saveBody()).path,['Energia','Sonolência']);
+    assert.deepEqual((await saveBody()).path,['Energia','Sonolência']);assert.match(await text('actionText'),/Rest if you can/);
     assert.equal((await rows()).length,18);
     const rules=await page.evaluate(()=>bodies.flatMap(n=>n.children.map(c=>({root:n.name,name:c.name,rule:BODY_LOCATION[c.name]}))));
     assert.equal(rules.length,24);assert(rules.every(r=>r.rule));
