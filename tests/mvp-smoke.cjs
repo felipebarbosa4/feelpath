@@ -150,7 +150,7 @@ const server=http.createServer((req,res)=>{
     await page.evaluate(()=>start('emotion'));
     const radii=await page.evaluate(()=>[...svg.querySelectorAll('path[role=button]')].map(p=>Math.hypot(...p.getAttribute('data-hit').split(',').map(Number))));
     assert.equal(radii.length,9);assert(Math.max(...radii)-Math.min(...radii)<0.001,'terminal roots must have the same geometry');
-    const hit=async label=>page.locator('#wheel').getByRole('button',{name:label,exact:true}).evaluate(el=>{const [x,y]=el.getAttribute('data-hit').split(',').map(Number),p=new DOMPoint(x,y).matrixTransform(el.ownerSVGElement.getScreenCTM());return {x:p.x,y:p.y}});
+    const hit=async label=>{const sector=page.locator('#wheel').getByRole('button',{name:label,exact:true});await sector.scrollIntoViewIfNeeded();return sector.evaluate(el=>{const [x,y]=el.getAttribute('data-hit').split(',').map(Number),p=new DOMPoint(x,y).matrixTransform(el.ownerSVGElement.getScreenCTM());if(document.elementFromPoint(p.x,p.y)!==el)throw Error('Hit outside '+el.getAttribute('aria-label'));return {x:p.x,y:p.y}})};
     let pos=await hit('Tédio');const countBeforeHold=(await rows()).length;
     await page.mouse.move(pos.x,pos.y);await page.mouse.down();await page.waitForTimeout(600);
     assert(await page.locator('#meaningPreview').isVisible());assert.equal(await text('meaningName'),'Tédio');assert.equal(await text('meaningText'),'Pouco interesse no momento, com vontade de algo diferente.');
