@@ -58,7 +58,7 @@ const server=http.createServer((req,res)=>{
     await chooseMoment('Neutral, nothing in particular');
     await page.reload();await btn('resumeDraft');
     assert.equal(await text('momentTitle'),'Does any fit?');
-    assert(await page.locator('#momentChoices').getByRole('button',{name:'Boredom',exact:true}).isVisible());
+    assert(await page.locator('#momentChoices').getByRole('button',{name:/^Boredom\b/}).isVisible());
     await chooseMoment('Physical sensations');
     assert.equal(await text('momentTitle'),'Feel anything in your body?');
     await chooseMoment('No');
