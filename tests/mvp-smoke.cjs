@@ -136,6 +136,26 @@ const server=http.createServer((req,res)=>{
     await page.evaluate(()=>start('emotion'));let t=Date.now();await btn('unsure');await chooseMoment('Neutro, nada em especial');await chooseMoment('Salvar só o momento');console.log('Neutral: 3 taps, automated '+(Date.now()-t)+'ms');
     await btn('another');t=Date.now();await btn('bodyTab');await pick('Energia');await pick('Cansaço');await btn('save');console.log('Fatigue: 4 taps, automated '+(Date.now()-t)+'ms');
     await btn('another');t=Date.now();await pick('Raiva');await pick('Frustração');await pick('Decepção');await btn('save');console.log('Disappointment: 4 taps, automated '+(Date.now()-t)+'ms');
+    await btn('another');await btn('unsure');await chooseMoment('Não consigo perceber');await chooseMoment('Mais pistas');assert.equal(await text('momentTitle'),'O que dá vontade?');await chooseMoment('Descansar');
+    assert.equal(await text('momentHint'),'Pode ser só cansaço.');assert(await page.locator('#momentChoices .moment-suggestion').count()===2);
+    await page.reload();await btn('resumeDraft');assert.equal(await text('momentHint'),'Pode ser só cansaço.');await chooseMoment('Salvar só o momento');
+    assert.equal((await rows())[0].type,'moment');assert.equal((await rows())[0].moment,'unclear');assert.equal((await rows())[0].bodyStatus,'notChecked');
+    // Every reachable wheel view at representative mobile and tablet widths.
+    for(const language of ['pt-BR','en']){
+      await btn('navSettings');await btn(language==='en'?'langEN':'langPT');await btn('settingsBack');
+      for(const width of [320,390,768]){
+        await page.setViewportSize({width,height:844});
+        const report=await page.evaluate(()=>{
+          let views=0,minFont=Infinity,overflow=false;
+          function visit(kind,indices){mode=kind;picked=indices;draftEmotion=null;draftBodies=[];draftMoment=null;committed=false;render();if(screen!=='explore')return;
+            views++;overflow||=document.documentElement.scrollWidth>innerWidth;
+            const scale=svg.getScreenCTM().a;for(const n of svg.querySelectorAll('text[aria-hidden=true]'))minFont=Math.min(minFont,Number(n.getAttribute('font-size'))*Math.abs(scale));
+            const count=document.querySelectorAll('#choices button').length;if(indices.length<2)for(let i=0;i<count;i++)visit(kind,[...indices,i])
+          }visit('emotion',[]);visit('body',[]);start('emotion');return {views,minFont,overflow};
+        });
+        assert(!report.overflow);assert(report.views>40);console.log(language+' '+width+'px '+report.views+' wheel views, minimum label '+report.minFont.toFixed(1)+'px');
+      }
+    }
     assert.equal(errors.length,0,errors.join('; '));
     console.log('PASS: '+coverage+' emotion nodes; bilingual content, offline draft recovery, multi-sensation record, date/id preservation, both wheel orders, colored guided moments, boredom, direct suggestions, full emotion wheel, body perception, separate stats, history, backup, duplicate-safe restore, adaptive body location, edit/recovery, localized sensations and preserved records.');
     await ctx.close();
