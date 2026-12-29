@@ -5,7 +5,7 @@ const hash=new URLSearchParams(location.hash.slice(1)),query=new URLSearchParams
 const recoveryCallback=hash.get('type')==='recovery'&&hash.has('access_token');
 const legacyCallback=query.has('code');
 const failedCallback=hash.has('error')||hash.has('error_code')||query.has('error')||query.has('error_code');
-const passwordUpdated=location.hash==='#password-updated';
+const passwordUpdated=query.get('password_updated')==='1';
 if(failedCallback||passwordUpdated)history.replaceState(null,'',redirect.href);
 const PROJECT_URL="https://qilqknimcnbwmujawxiy.supabase.co", PUBLIC_KEY="sb_publishable_JXD0CGBoH-eVJvL-Q0FpKg_lKE6tDhx";
 const supabase=createClient(PROJECT_URL,PUBLIC_KEY,{auth:{flowType:recoveryCallback?'implicit':'pkce',storageKey:recoveryCallback?'alexithymia-recovery-ephemeral-v1':'alexithymia-auth-preview-v1',detectSessionInUrl:!failedCallback,persistSession:!recoveryCallback,autoRefreshToken:!recoveryCallback}});
@@ -20,7 +20,7 @@ $('form').onsubmit=async event=>{event.preventDefault();if(busy)return;setBusy(t
 if(current==='login'){result=await supabase.auth.signInWithPassword({email,password});if(result.error)throw result.error;sessionView(result.data.session);}
 else if(current==='signup'){if(!$('consent').checked)return;result=await supabase.auth.signUp({email,password,options:{emailRedirectTo:redirect.href}});if(result.error)throw result.error;if(result.data.session)sessionView(result.data.session);else{display('login');status('Se o cadastro for aceito, você receberá um link de confirmação. Abra no mesmo navegador.')}}
 else if(current==='forgot'){const sender=createClient(PROJECT_URL,PUBLIC_KEY,{auth:{flowType:'implicit',storageKey:'alexithymia-recovery-request-v1',persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});result=await sender.auth.resetPasswordForEmail(email,{redirectTo:redirect.href});if(result.error)throw result.error;display('login');status('Se houver uma conta elegível, você receberá um novo link. Abra-o apenas uma vez para definir a senha.')}
-else if(current==='reset'&&recovery){result=await supabase.auth.updateUser({password});if(result.error)throw result.error;const signout=await supabase.auth.signOut();recovery=false;if(signout.error){status('Senha atualizada. Feche esta aba e abra o aplicativo novamente para entrar.');return}const target=new URL(redirect.href);target.hash='password-updated';location.replace(target.href)}
+else if(current==='reset'&&recovery){result=await supabase.auth.updateUser({password});if(result.error)throw result.error;const signout=await supabase.auth.signOut();recovery=false;if(signout.error){status('Senha atualizada. Feche esta aba e abra o aplicativo novamente para entrar.');return}const target=new URL(redirect.href);target.searchParams.set('password_updated','1');location.replace(target.href)}
 }catch(error){status(messageFor(error))}finally{$('password').value='';setBusy(false)}};
 $('logout').onclick=async()=>{if(busy)return;setBusy(true);try{const {error}=await supabase.auth.signOut();if(error)throw error;recovery=false;$('identity').textContent='';$('email').value='';sessionView(null)}catch(error){status(messageFor(error))}finally{setBusy(false)}};
 function showRecovery(){recovery=true;history.replaceState(null,'',redirect.href);display('reset');status('Escolha uma nova senha de pelo menos 12 caracteres.');}
