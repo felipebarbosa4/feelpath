@@ -144,6 +144,29 @@ const server=http.createServer((req,res)=>{
     assert.equal((await rows())[0].type,'moment');assert.equal((await rows())[0].moment,'unclear');assert.equal((await rows())[0].bodyStatus,'notChecked');
     // List mode remains a fully functional alternative with descriptions.
     await btn('another');await btn('viewToggle');assert(await page.locator('#choices .choice small').first().isVisible());await pick('Calma');assert(await page.locator('#listView').isVisible());await pick('Alívio');await btn('stop');assert.deepEqual((await rows())[0].path,['Calma','Alívio']);await btn('another');await btn('viewToggle');assert(await page.locator('#wheelView').isVisible());
+    // Every active emotion has a concise bilingual preview.
+    const meanings=await page.evaluate(()=>{const labels=[];function walk(nodes){for(const n of nodes){labels.push(n.name);if(n.children)walk(n.children)}}walk(emotions);return labels.map(n=>({name:n,...SHORT_MEANINGS[n]}))});
+    assert.equal(meanings.length,73);assert(meanings.every(m=>m.pt&&m.en&&m.pt.split(/\s+/).length>=7&&m.pt.split(/\s+/).length<=12&&m.en.split(/\s+/).length>=7&&m.en.split(/\s+/).length<=13));
+    await page.evaluate(()=>start('emotion'));
+    const radii=await page.evaluate(()=>[...svg.querySelectorAll('path[role=button]')].map(p=>Math.hypot(...p.getAttribute('data-hit').split(',').map(Number))));
+    assert.equal(radii.length,9);assert(Math.max(...radii)-Math.min(...radii)<0.001,'terminal roots must have the same geometry');
+    const hit=async label=>page.locator('#wheel').getByRole('button',{name:label,exact:true}).evaluate(el=>{const [x,y]=el.getAttribute('data-hit').split(',').map(Number),p=new DOMPoint(x,y).matrixTransform(el.ownerSVGElement.getScreenCTM());return {x:p.x,y:p.y}});
+    let pos=await hit('Tédio');const countBeforeHold=(await rows()).length;
+    await page.mouse.move(pos.x,pos.y);await page.mouse.down();await page.waitForTimeout(600);
+    assert(await page.locator('#meaningPreview').isVisible());assert.equal(await text('meaningName'),'Tédio');assert.equal(await text('meaningText'),'Pouco interesse no momento, com vontade de algo diferente.');
+    await page.mouse.up();assert(await page.locator('#explore').isVisible());assert.equal((await rows()).length,countBeforeHold);assert.deepEqual(await page.evaluate(()=>picked),[]);
+    await pick('Tédio');assert(await page.locator('#confirm').isVisible());assert(!(await page.locator('#meaningPreview').isVisible()));await btn('save');
+    await btn('another');await pick('Medo');await pick('Preocupação');pos=await hit('Ansiedade');await page.mouse.move(pos.x,pos.y);await page.mouse.down();await page.waitForTimeout(600);assert.equal(await text('meaningName'),'Ansiedade');await page.mouse.up();assert.equal(await text('crumb'),'Medo › Preocupação');
+    await pick('Ansiedade');await btn('save');
+    await btn('another');await btn('navSettings');await btn('langEN');await btn('settingsBack');await btn('viewToggle');
+    const joy=page.locator('#choices button').filter({has:page.locator('strong',{hasText:/^Joy$/})});await joy.scrollIntoViewIfNeeded();const rect=await joy.boundingBox();await page.mouse.move(rect.x+rect.width/2,rect.y+rect.height/2);await page.mouse.down();await page.waitForTimeout(600);assert.match(await text('meaningText'),/pleasant feeling/);await page.mouse.up();assert.deepEqual(await page.evaluate(()=>picked),[]);await joy.click();assert.equal(await text('crumb'),'Joy');
+    await btn('viewToggle');await page.evaluate(()=>start('emotion'));
+    // Test touch input via Chromium touch emulation, not just mouse.
+    const cdp=await ctx.newCDPSession(page);await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
+    pos=await hit('Boredom');await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[pos]});await page.waitForTimeout(650);assert(await page.locator('#meaningPreview').isVisible());await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.waitForTimeout(150);assert.deepEqual(await page.evaluate(()=>picked),[]);
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[pos]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.waitForTimeout(150);assert(await page.locator('#confirm').isVisible());await btn('save');
+    await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:false});await cdp.detach();await btn('another');
+    console.log('PASS: uniform terminal sectors, 73 bilingual short meanings, mouse and emulated touch hold, no accidental selection, list hold and normal taps.');
     // Every reachable wheel view at representative mobile and tablet widths.
     for(const language of ['pt-BR','en']){
       await btn('navSettings');await btn(language==='en'?'langEN':'langPT');await btn('settingsBack');
