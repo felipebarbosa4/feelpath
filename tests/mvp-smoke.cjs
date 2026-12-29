@@ -1,0 +1,74 @@
+// Run from repository root: node tests/mvp-smoke.cjs
+// Requires Playwright installed locally and Microsoft Edge.
+// Uses a fresh browser context and synthetic records only.
+const fs=require('node:fs'),http=require('node:http'),assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const allowed=['index.html','sw.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/maskable-512.png','icons/apple-touch-icon.png'];
+const server=http.createServer((req,res)=>{
+  const pathname=new URL(req.url,'http://localhost').pathname;
+  const file=pathname.startsWith('/feelpath/')?(pathname.slice(10)||'index.html'):'';
+  if(!allowed.includes(file)){res.writeHead(404);res.end();return}
+  res.setHeader('Content-Type',file.endsWith('.js')?'text/javascript; charset=utf-8':file.endsWith('.png')?'image/png':file.endsWith('.webmanifest')?'application/manifest+json':'text/html; charset=utf-8');
+  res.end(fs.readFileSync(file));
+});
+(async()=>{
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  let browser;
+  try {
+    browser=await chromium.launch({channel:'msedge',headless:true});
+    const ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',acceptDownloads:true});
+    const page=await ctx.newPage(),errors=[];
+    page.on('pageerror',err=>errors.push(err.message));
+    page.on('dialog',d=>d.accept());
+    const base='http://127.0.0.1:'+server.address().port+'/feelpath/';
+    const btn=id=>page.locator('#'+id).click();
+    const pick=name=>page.locator('#choices button').filter({has:page.locator('strong',{hasText:new RegExp('^'+name+'$')})}).click();
+    const text=id=>page.locator('#'+id).innerText();
+    const rows=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('feelpath.entries.v1')||'[]'));
+    const draft=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('alexithymia.draft.v1')||'null'));
+    await page.goto(base);await page.waitForFunction(()=>navigator.serviceWorker.controller);
+    assert.equal(await text('question'),'Como você está se sentindo?');
+    const coverage=await page.evaluate(()=>{
+      let nodes=0;
+      function scan(list){for(const n of list){nodes++;if(!EN[n.name]||!EN[n.desc]||!EXPRESSIONS[n.name]||!EXPLANATIONS[n.name])throw Error('Missing emotional content: '+n.name);for(const lang of ['pt','en'])if(EXPRESSIONS[n.name][lang].length!==3||!EXPLANATIONS[n.name][lang])throw Error('Incomplete localized content: '+n.name);if(n.children)scan(n.children)}}
+      scan(emotions);return nodes;
+    });
+    assert.equal(coverage,70);
+    await pick('Raiva');await pick('Frustração');await pick('Decepção');
+    const original=await draft();assert(original.recordDate);
+    await btn('yesOther');await pick('Dor');await pick('Pontada');await pick('Olhos');
+    await btn('yesOther');await pick('Tensão');
+    await ctx.setOffline(true);await page.reload();
+    assert(await page.locator('#recover').isVisible());
+    await btn('resumeDraft');await pick('Pressão ou aperto');await pick('Mandíbula');await btn('noOther');
+    assert(await page.locator('#done').isVisible());assert.equal(await draft(),null);
+    assert.equal(await text('emotionExplanationTitle'),'Entendendo: Decepção');
+    assert.equal(await page.locator('#expressionExamples .expression-card').count(),3);
+    const first=(await rows())[0];
+    assert.equal(first.id,original.id);assert.equal(first.date,original.recordDate);
+    assert.equal(first.bodySensations.length,2);
+    await btn('navSettings');await btn('langEN');await btn('settingsBack');
+    assert.equal(await text('emotionExplanationTitle'),'Understanding: Disappointment');
+    assert.deepEqual(await rows(),[first]);
+    await btn('another');await btn('bodyTab');await pick('Pain');await pick('Sharp pain');await pick('Eyes');await btn('noOther');await btn('yesOther');await pick('Other feelings');await pick('Guilt');await pick('Remorse');await btn('save');
+    assert.equal((await rows()).length,2);
+    await btn('another');await btn('unsure');await btn('noOther');
+    assert.equal(await text('emotionExplanationTitle'),'When feelings are unclear');
+    await btn('another');await btn('navSettings');await btn('openRecords');
+    assert.equal(await page.locator('#entries .entry').count(),3);
+    assert.match(await text('entries'),/Disappointment/);
+    await btn('recordsBack');await btn('toggleStats');await btn('openStats');await btn('statBody');
+    assert.match(await text('statContent'),/3 recorded sensations/);
+    await btn('statsBack');
+    const pending=page.waitForEvent('download');await btn('exportBackup');
+    const dl=await pending;const backup=JSON.parse(fs.readFileSync(await dl.path(),'utf8'));
+    assert.equal(backup.records.length,3);assert.deepEqual(backup.records,await rows());
+    const choose=page.waitForEvent('filechooser');await btn('importBackup');const chooser=await choose;
+    await chooser.setFiles({name:'synthetic-backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
+    await page.waitForFunction(()=>document.getElementById('backupStatus').textContent.includes('No new records'));
+    assert.equal((await rows()).length,3);
+    assert.equal(errors.length,0,errors.join('; '));
+    console.log('PASS: '+coverage+' emotion nodes; bilingual content, offline draft recovery, multi-sensation record, date/id preservation, both wheel orders, uncertainty, history, stats, backup and duplicate-safe restore.');
+    await ctx.close();
+  } finally {if(browser)await browser.close();server.close()}
+})().catch(err=>{console.error(err.stack);process.exitCode=1});
