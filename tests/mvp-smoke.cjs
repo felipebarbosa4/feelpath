@@ -218,7 +218,12 @@ const server=http.createServer((req,res)=>{
         await page.setViewportSize({width:320,height:700});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.setViewportSize({width:390,height:844});
       }
     }
-    await ctx.setOffline(true);await btn('libraryEmotion');await page.locator('#libraryContent .learn-group').first().locator('summary').click();assert(await page.locator('#libraryContent .learn-card').first().isVisible());await ctx.setOffline(false);
+    await ctx.setOffline(true);
+    await btn('libraryEmotion');
+    const offlineGroup=page.locator('#libraryContent .learn-group').first();
+    await offlineGroup.locator('summary').click();
+    await offlineGroup.locator('.learn-card').first().waitFor({state:'visible'});
+    await ctx.setOffline(false);
     await btn('libraryBack');await btn('settingsBack');await btn('another');
     console.log('PASS: 73 emotion and 37 physical-guide entries, bilingual examples, original SVG illustrations, optional post-save learning, offline guide and unchanged saved records.');
     // Body-to-emotion prompts must be optional and never infer or auto-save an emotion.
@@ -293,6 +298,61 @@ const server=http.createServer((req,res)=>{
     await ctx.setOffline(true);await page.locator('#interoContent button').getByText('Breathing',{exact:true}).click();assert.match(await text('interoContent'),/Do not hold, speed up or force/);await page.locator('#interoContent button').getByText('Stop practice',{exact:true}).click();await ctx.setOffline(false);
     await btn('interoBack');await btn('settingsBack');await btn('another');assert.deepEqual(await rows(),savedPracticeRows);
     console.log('PASS: optional body practice, user-confirmed personal pairs, self-reported care feedback, offline access, bilingual UI and backup validation.');
+    // Starting without a named feeling and comparing words from a situation are optional.
+    for(const lang of ['pt-BR','en']){
+      const en=lang==='en';
+      await page.setViewportSize({width:320,height:700});
+      await btn('navSettings');await btn(en?'langEN':'langPT');await btn('settingsBack');
+      assert.equal(await text('unsure'),en?'I’m not sure what I feel':'Não sei o que sinto');
+      assert.equal(await page.locator('#startOptions button:visible').count(),2);
+      const firstScreen=await page.evaluate(()=>({
+        shortcutsBeforeWheel:$('startOptions').getBoundingClientRect().bottom<=$('wheel').getBoundingClientRect().top,
+        fits:document.documentElement.scrollWidth<=innerWidth
+      }));
+      assert(firstScreen.shortcutsBeforeWheel&&firstScreen.fits);
+      const beforeContext=await rows();
+      await btn('careShortcut');await btn('careBack');
+      assert(await page.locator('#careShortcut').evaluate(el=>document.activeElement===el));
+      await btn('unsure');await chooseMoment(en?'I can’t tell':'Não consigo perceber');
+      await chooseMoment(en?'What happened?':'O que aconteceu?');
+      assert.equal(await text('momentTitle'),en?'What happened?':'O que aconteceu?');
+      await btn('momentBack');
+      assert(await page.locator('#momentChoices .primary').isVisible());
+      await chooseMoment(en?'What happened?':'O que aconteceu?');
+      if(!en){
+        await chooseMoment('Algo bom aconteceu');
+        assert.match(await text('momentChoices'),/Alegria.*Gratidão.*Orgulho/s);
+        await btn('momentBack');
+        assert.equal(await text('momentTitle'),'O que aconteceu?');
+      }
+      const contextDraft=await draft();
+      await ctx.setOffline(true);await page.reload();await btn('resumeDraft');
+      assert.equal(await text('momentTitle'),en?'What happened?':'O que aconteceu?');
+      await chooseMoment(en?'It went differently than expected':'Algo difícil passou');
+      const suggestions=page.locator('#momentChoices .moment-suggestion');
+      assert.equal(await suggestions.count(),en?3:2);
+      assert.equal(await suggestions.locator('small').count(),en?3:2);
+      assert.deepEqual(await rows(),beforeContext);
+      if(en){
+        await chooseMoment('Disappointment');
+        assert.equal(await text('selected'),'Disappointment');
+        assert.deepEqual(await rows(),beforeContext);
+        await btn('save');
+      }else{
+        await page.reload();await btn('resumeDraft');
+        assert.match(await text('momentChoices'),/Alívio.*Calma/s);
+        await chooseMoment('Salvar só o momento');
+      }
+      const afterContext=await rows(),saved=afterContext[0];
+      assert.equal(saved.id,contextDraft.id);
+      assert.equal(saved.date,contextDraft.recordDate);
+      assert.equal(saved.emotion,en?'Decepção':'');
+      assert.equal(saved.type,en?'emotion':'moment');
+      assert(!Object.hasOwn(saved,'cue'));
+      assert.deepEqual(afterContext.slice(1),beforeContext);
+      await ctx.setOffline(false);await btn('another');
+    }
+    console.log('PASS: visible entry points and optional contextual vocabulary in both languages, offline recovery, explicit confirmation and saving without a named emotion.');
     // Every reachable wheel view at representative mobile and tablet widths.
     for(const language of ['pt-BR','en']){
       await btn('navSettings');await btn(language==='en'?'langEN':'langPT');await btn('settingsBack');
