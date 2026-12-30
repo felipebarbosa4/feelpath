@@ -76,3 +76,13 @@ Sources consulted (2026-12-29):
 - NHS, water and hydration: https://www.nhs.uk/live-well/eat-well/food-guidelines-and-food-labels/water-drinks-nutrition/
 
 Regression at 690cfd3 passed: 73 bilingual emotion options with action-source coverage, zoomed selection, direct save, multi-sensation, offline, history, stats, backup, existing records and 306 wheel views. Some small labels remain (minimum measured 7.6 CSS px at 320px viewport); list mode is available. Real-device, human timing, and independent clinical review remain pending.
+
+## Neuro-affirming care-first evolution (2026-12-29)
+
+Design reference: Helen Edgar, Autistic Realms, *Alexithymia: Feelings Without Words* (user-provided ebook), pp. 7–11 (interoception and bodily needs), 13–14 (overload), 16, 18–20 and 25–27 (short check-ins, flexible communication, delayed processing). General educational guide, not clinical validation. Original interface and wording; no reproduction of its worksheets or diagrams.
+
+Keep the emotion wheel and zoom, long-press meanings, direct save, optional physical wheel and existing offline/local-storage architecture. Add five physical cues: hunger, thirst, toilet need, racing heart and dizziness (29 physical sensations; these five do not ask location). Add an optional care route from the initial wheel or unsure guide, with simple selectable needs and a five-level example overload scale inside care. A care choice saves a moment without requiring an emotion. No clinical score, no automatic interpretation, no mandatory rating. General support actions are optional. The guide-inspired actions are labeled with the ebook and page range. Existing source links for named emotion actions remain.
+
+History allows a previously unnamed or uncertain feeling to be identified later, via a short list of emotion choices. Preserve the original ID, date, type, bodily sensations, and original perception; store a distinct laterEmotion path/title and identification timestamp. Backups include these optional fields, careNeed and loadLevel. Existing records without these fields remain valid. Duplicate-ID restores continue not to overwrite local records. No automatic reminders or custom scale editor in this iteration; no account, cloud sync, or clinical claims. The ten-second target remains a design goal, never a time limit.
+
+Regression at 65853b8 passed all existing tests plus care, physical needs, overload, later identification, bilingual actions, backup and 312 wheel views. Real-device usability and human timing remain unverified; narrow wheel labels can still be small, list alternative remains available.
