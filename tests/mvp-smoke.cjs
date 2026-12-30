@@ -194,6 +194,34 @@ const server=http.createServer((req,res)=>{
       await pick(language==='en'?'Thirst':'Sede');assert(await page.locator('#confirm').isVisible());await btn('save');await btn('another');
     }
     console.log('PASS: balanced eight-sector physical wheel, uniform labels inside sectors, selected-group zoom and bilingual needs.');
+    // Illustrated learning is optional and does not add steps to check-ins.
+    await page.evaluate(()=>start('emotion'));await btn('navSettings');await btn('langPT');await btn('settingsBack');
+    await pick('Medo');await pick('Preocupação');await pick('Ansiedade');await btn('yesOther');await pick('Energia');await pick('Cansaço');await btn('save');
+    assert.equal(await page.locator('#learningAfter .learn-card').count(),2);
+    assert.match(await text('learningAfter'),/Exemplo do cotidiano/);assert.match(await text('learningAfter'),/Possíveis pistas no corpo/);assert.match(await text('learningAfter'),/Possível contexto emocional/);
+    const savedBeforeGuide=await rows();
+    await page.locator('#learningAfter button').click();assert(await page.locator('#library').isVisible());await btn('libraryBack');assert(await page.locator('#done').isVisible());assert.deepEqual(await rows(),savedBeforeGuide);
+    await btn('navSettings');await btn('openLibrary');
+    for(const language of ['pt-BR','en']){
+      if(language==='en'){await btn('libraryBack');await btn('langEN');await btn('openLibrary')}
+      for(const kind of ['emotion','body']){
+        await btn(kind==='emotion'?'libraryEmotion':'libraryBody');
+        const expected=kind==='emotion'?73:37;
+        assert.equal(await page.locator('#libraryContent .learn-group').count(),kind==='emotion'?9:8);
+        await page.evaluate(()=>document.querySelectorAll('#libraryContent .learn-group').forEach(d=>d.open=true));
+        await page.waitForFunction(n=>document.querySelectorAll('#libraryContent .learn-card').length===n,expected);
+        const report=await page.evaluate(kind=>{
+          const cards=[...document.querySelectorAll('#libraryContent .learn-card')];
+          const items=learnItems(kind);
+          return {cards:cards.length,illustrations:cards.filter(c=>c.querySelector('svg.learn-art')).length,complete:items.every(e=>kind==='emotion'?!!(LEARN_EXAMPLES[e.name]?.pt&&LEARN_EXAMPLES[e.name]?.en&&LEARN_PROFILES[e.path[0]]):!!(LEARN_BODY[e.name]?.pt&&LEARN_BODY[e.name]?.en)),overflow:document.documentElement.scrollWidth>innerWidth};
+        },kind);
+        assert.equal(report.cards,expected);assert.equal(report.illustrations,expected);assert(report.complete);assert(!report.overflow);
+        await page.setViewportSize({width:320,height:700});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.setViewportSize({width:390,height:844});
+      }
+    }
+    await ctx.setOffline(true);await btn('libraryEmotion');await page.locator('#libraryContent .learn-group').first().locator('summary').click();assert(await page.locator('#libraryContent .learn-card').first().isVisible());await ctx.setOffline(false);
+    await btn('libraryBack');await btn('settingsBack');await btn('another');
+    console.log('PASS: 73 emotion and 37 physical-guide entries, bilingual examples, original SVG illustrations, optional post-save learning, offline guide and unchanged saved records.');
     // Every reachable wheel view at representative mobile and tablet widths.
     for(const language of ['pt-BR','en']){
       await btn('navSettings');await btn(language==='en'?'langEN':'langPT');await btn('settingsBack');
