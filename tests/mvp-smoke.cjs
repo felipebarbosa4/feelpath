@@ -275,6 +275,24 @@ const server=http.createServer((req,res)=>{
     });
     assert.equal(expressionAudit.count,438);assert.equal(expressionAudit.unique,438);assert.deepEqual(expressionAudit.problems,[]);assert.deepEqual(await rows(),beforeExpressions);
     console.log('PASS: 438 distinct concrete communication examples across 73 active emotional terms and two languages, plus uncertainty, with references and no record changes.');
+    // Optional interoception practice and personal observations, never inferred labels.
+    await page.evaluate(()=>start('emotion'));await btn('navSettings');await btn('langPT');await btn('settingsBack');
+    await pick('Medo');await pick('Preocupação');await pick('Ansiedade');await btn('yesOther');await pick('Outras');await pick('Coração acelerado');await btn('save');
+    const original=(await rows())[0];assert(await page.locator('#careFeedbackBox').isVisible());
+    await page.locator('#careFeedbackBox summary').click();
+    await page.locator('#careFeedbackBox button').getByText('Reduzir estímulos',{exact:true}).click();
+    assert.deepEqual((await rows())[0],original);
+    await page.locator('#careFeedbackBox button').getByText('Ajudou',{exact:true}).click();
+    const updated=(await rows())[0];assert.equal(updated.id,original.id);assert.equal(updated.date,original.date);assert.equal(updated.careFeedback.action,'quiet');assert.equal(updated.careFeedback.result,'better');
+    assert.deepEqual(await page.evaluate(r=>validateBackup({format:BACKUP_FORMAT,version:1,records:[r]})[0],updated),updated);
+    assert(await page.evaluate(r=>{try{validateBackup({format:BACKUP_FORMAT,version:1,records:[{...r,careFeedback:{action:'quiet',result:'invalid',at:r.date}}]});return false}catch{return true}},updated));
+    const savedPracticeRows=await rows();
+    await btn('navSettings');await btn('openInteroception');assert(await page.locator('#interoception').isVisible());assert.match(await text('interoContent'),/Coração acelerado.*Ansiedade/);assert.match(await text('interoContent'),/Reduzir estímulos · Ajudou: 1/);
+    await page.locator('#interoContent button').getByText('Mãos',{exact:true}).click();await page.locator('#interoContent button').getByText('Não percebo / não sei',{exact:true}).click();await page.locator('#interoContent button').getByText('Continua igual',{exact:true}).click();assert.match(await text('interoContent'),/não são salvas/);await page.locator('#interoContent button').getByText('Voltar aos exercícios',{exact:true}).click();assert.deepEqual(await rows(),savedPracticeRows);
+    await btn('interoBack');await btn('langEN');await btn('openInteroception');assert.match(await text('interoContent'),/Reduce stimulation · Helped: 1/);
+    await ctx.setOffline(true);await page.locator('#interoContent button').getByText('Breathing',{exact:true}).click();assert.match(await text('interoContent'),/Do not hold, speed up or force/);await page.locator('#interoContent button').getByText('Stop practice',{exact:true}).click();await ctx.setOffline(false);
+    await btn('interoBack');await btn('settingsBack');await btn('another');assert.deepEqual(await rows(),savedPracticeRows);
+    console.log('PASS: optional body practice, user-confirmed personal pairs, self-reported care feedback, offline access, bilingual UI and backup validation.');
     // Every reachable wheel view at representative mobile and tablet widths.
     for(const language of ['pt-BR','en']){
       await btn('navSettings');await btn(language==='en'?'langEN':'langPT');await btn('settingsBack');
