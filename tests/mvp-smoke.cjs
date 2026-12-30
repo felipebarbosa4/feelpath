@@ -256,6 +256,25 @@ const server=http.createServer((req,res)=>{
       await btn('another');await page.evaluate(()=>start('body'));await btn('unsure');assert(await page.locator('#bodyBridge').isVisible());assert.equal(await page.locator('#bodyBridgeChoices button').count(),0);await btn('save');assert(await page.locator('#learningAfter .learn-card').count());await btn('another');
     }
     console.log('PASS: '+audit.entries+' body entries and '+audit.paths+' active paths with explicit non-diagnostic context; eye-specific guidance, chest safety, uncertainty, post-save learning and bilingual UI.');
+    // Audit every communication example in both languages without touching stored records.
+    const beforeExpressions=await rows();
+    const expressionAudit=await page.evaluate(()=>{
+      let count=0;const unique=new Set(),problems=[];const originalLanguage=language;
+      const terms=learnItems('emotion');
+      for(const item of terms){
+        for(const lang of ['pt-BR','en']){
+          language=lang;draftEmotion={mode:'emotion',path:item.path,title:item.name,uncertain:false};draftMoment=null;draftBodies=[];renderExpression();
+          const cards=[...document.querySelectorAll('#expressionExamples .expression-card')];
+          const expected=EXPRESSIONS[item.name][lang==='en'?'en':'pt'];
+          if(cards.length!==3||!document.querySelector('#expressionExamples details a[href*="cci.health"]'))problems.push(item.name+' '+lang+' UI');
+          cards.forEach((c,i)=>{const phrase=expected[i];if(!phrase||phrase.length<35||!c.textContent.includes(phrase)||unique.has(phrase))problems.push(item.name+' '+lang+' '+i);unique.add(phrase);count++});
+        }
+      }
+      for(const lang of ['pt','en']){if(uncertainExpression[lang].length!==3)problems.push('uncertain '+lang)}
+      language=originalLanguage;start('emotion');return {count,unique:unique.size,problems};
+    });
+    assert.equal(expressionAudit.count,438);assert.equal(expressionAudit.unique,438);assert.deepEqual(expressionAudit.problems,[]);assert.deepEqual(await rows(),beforeExpressions);
+    console.log('PASS: 438 distinct concrete communication examples across 73 active emotional terms and two languages, plus uncertainty, with references and no record changes.');
     // Every reachable wheel view at representative mobile and tablet widths.
     for(const language of ['pt-BR','en']){
       await btn('navSettings');await btn(language==='en'?'langEN':'langPT');await btn('settingsBack');
