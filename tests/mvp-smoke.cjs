@@ -109,15 +109,14 @@ const server=http.createServer((req,res)=>{
     await startBody();await btn('navSettings');await btn('langPT');await btn('settingsBack');await pick('Dor');await pick('Pontada');assert.equal(await text('question'),'Onde?');await pick('Olhos');assert.deepEqual((await saveBody()).path,['Dor','Pontada','Olhos']);
     await startBody();await pick('Energia');await pick('Cansaço');assert(await page.locator('#confirm').isVisible());assert.deepEqual((await saveBody()).path,['Energia','Cansaço']);
     await startBody();await pick('Movimento');await pick('Formigamento');assert.equal(await text('question'),'Onde?');await btn('stop');assert.deepEqual((await rows())[0].bodySensations[0].path,['Movimento','Formigamento']);
-    await startBody();await pick('Energia');await pick('Sonolência');assert(await page.locator('#confirm').isVisible());assert.match(await text('summaryPath'),/Sonolência/);
+    await startBody();await pick('Energia');await pick('Leveza');assert(await page.locator('#confirm').isVisible());assert.match(await text('summaryPath'),/Leveza/);
     await btn('yesOther');await pick('Energia');await pick('Cansaço');assert(await page.locator('#confirm').isVisible());await btn('save');
-    assert.deepEqual((await rows())[0].bodySensations.map(b=>b.path),[['Energia','Sonolência'],['Energia','Cansaço']]);
-    await startBody();await btn('navSettings');await btn('langEN');await btn('settingsBack');await pick('Energy');await pick('Sleepiness');assert(await page.locator('#confirm').isVisible());
-    assert.deepEqual((await saveBody()).path,['Energia','Sonolência']);assert.match(await text('actionText'),/Rest if you can/);
+    assert.deepEqual((await rows())[0].bodySensations.map(b=>b.path),[['Energia','Leveza'],['Energia','Cansaço']]);
+    await startBody();await btn('navSettings');await btn('langEN');await btn('settingsBack');await btn('careShortcut');await page.locator('#careChoices button').getByText('Sleep',{exact:true}).click();assert.equal((await rows())[0].careNeed,'sleep');assert.match(await text('actionText'),/Do not drive while sleepy/);
     assert.equal((await rows()).length,18);
-    const rules=await page.evaluate(()=>bodies.flatMap(n=>n.children.map(c=>({root:n.name,name:c.name,rule:BODY_LOCATION[c.name]}))));
-    assert.equal(rules.length,29);assert(rules.every(r=>r.rule));
-    const expectedSkip=['Cansaço','Leveza','Peso no corpo','Sonolência','Inquietação','Respiração rápida','Respiração lenta','Respiração habitual','Coração acelerado','Tontura','Fome','Sede','Vontade de ir ao banheiro'];
+    const rules=await page.evaluate(()=>bodyWheel.flatMap(n=>n.children.map(c=>({root:n.name,name:c.name,rule:BODY_LOCATION[c.name]}))));
+    assert.equal(rules.length,25);assert(rules.every(r=>r.rule));
+    const expectedSkip=['Cansaço','Leveza','Peso no corpo','Inquietação','Respiração rápida','Respiração lenta','Respiração habitual','Coração acelerado','Tontura'];
     assert.deepEqual(rules.filter(r=>r.rule==='skip').map(r=>r.name),expectedSkip);
     // Exercise every body leaf in the actual UI, without saving additional entries.
     await startBody();await btn('navSettings');await btn('langPT');await btn('settingsBack');
@@ -175,10 +174,10 @@ const server=http.createServer((req,res)=>{
     const care=(await rows())[0];assert.equal(care.type,'moment');assert.equal(care.moment,'care');assert.equal(care.careNeed,'water');assert.equal(care.path.length,0);assert.match(await text('actionText'),/Beba água/);
     await btn('another');await btn('careShortcut');await btn('loadShortcut');await page.locator('#loadChoices button').getByText('4 · No limite',{exact:true}).click();
     const load=(await rows())[0];assert.equal(load.loadLevel,4);assert.equal(load.moment,'load');assert.match(await text('actionText'),/espaço tranquilo/);
-    await btn('another');await btn('bodyTab');await pick('Necessidades');await pick('Sede');assert(await page.locator('#confirm').isVisible());await btn('save');const thirst=(await rows())[0];assert.deepEqual(thirst.bodySensations[0].path,['Necessidades','Sede']);assert.match(await text('actionText'),/Beba água/);
+    await btn('another');await btn('bodyTab');await btn('careShortcut');await page.locator('#careChoices button').getByText('Água',{exact:true}).click();const thirst=(await rows())[0];assert.equal(thirst.careNeed,'water');assert.match(await text('actionText'),/Beba água/);
     await btn('another');await btn('unsure');await chooseMoment('Não consigo perceber');await chooseMoment('O que ajudaria?');await page.locator('#careChoices button').getByText('Silêncio',{exact:true}).click();assert.equal((await rows())[0].careNeed,'quiet');assert.equal((await rows())[0].moment,'unclear');
     await btn('navSettings');await btn('openRecords');
-    const careRow=page.locator('#entries .entry').filter({hasText:'Preciso de cuidado'}).filter({hasText:'Água'});await careRow.getByRole('button',{name:'Identificar emoção depois'}).click();
+    const careRow=page.locator('#entries .entry').filter({hasText:'Preciso de cuidado'}).filter({hasText:'Água'}).last();await careRow.getByRole('button',{name:'Identificar emoção depois'}).click();
     await page.locator('#laterChoices button').getByText('Calma',{exact:true}).click();await btn('laterSave');
     const enriched=(await rows()).find(r=>r.id===care.id);assert.equal(enriched.date,care.date);assert.equal(enriched.careNeed,'water');assert.equal(enriched.moment,'care');assert.deepEqual(enriched.laterEmotion.path,['Calma']);assert.equal((await rows()).filter(r=>r.id===care.id).length,1);assert(await page.locator('#entries .entry').filter({hasText:'Identificada depois:'}).count()>0);
     const roundtrip=await page.evaluate(()=>validateBackup({format:BACKUP_FORMAT,version:1,records:records()}));assert.deepEqual(roundtrip.find(r=>r.id===care.id),enriched);assert.equal(roundtrip.find(r=>r.id===load.id).loadLevel,4);
@@ -188,12 +187,12 @@ const server=http.createServer((req,res)=>{
     for(const language of ['pt-BR','en']){
       await btn('navSettings');await btn(language==='en'?'langEN':'langPT');await btn('settingsBack');
       await page.evaluate(()=>start('body'));
-      const root=await page.evaluate(()=>{const ps=[...svg.querySelectorAll('path[role=button]')],ts=[...svg.querySelectorAll('.physical-root-label')];return {count:ps.length,all:svg.querySelectorAll('path.sector').length,fonts:ts.map(t=>t.getAttribute('font-size')),radii:ps.map(p=>Math.hypot(...p.getAttribute('data-hit').split(',').map(Number))),fits:ts.map((t,i)=>{const m=t.transform.baseVal.consolidate().matrix,angle=-90+i*45;return [...t.children].every(span=>{const b=span.getBBox();return [[b.x,b.y],[b.x+b.width,b.y],[b.x,b.y+b.height],[b.x+b.width,b.y+b.height]].map(([x,y])=>new DOMPoint(x,y).matrixTransform(m)).every(q=>{const r=Math.hypot(q.x,q.y),d=((Math.atan2(q.y,q.x)*180/Math.PI-angle+540)%360)-180;return r>=59&&r<=254&&Math.abs(d)<=21.5})})})}});
-      assert.equal(root.count,8);assert.equal(root.all,8);assert.equal(root.fonts.length,8);assert(root.fonts.every(x=>x==='25'));assert(root.radii.every(r=>Math.abs(r-156.5)<.001));assert(root.fits.every(Boolean),JSON.stringify(root));
-      await pick(language==='en'?'Needs':'Necessidades');assert(await page.evaluate(()=>svg.viewBox.baseVal.width<540));assert.equal(await page.locator('#wheel path[role=button]').count(),3);
-      await pick(language==='en'?'Thirst':'Sede');assert(await page.locator('#confirm').isVisible());await btn('save');await btn('another');
+      const root=await page.evaluate(()=>{const ps=[...svg.querySelectorAll('path[role=button]')],ts=[...svg.querySelectorAll('.physical-root-label')];return {count:ps.length,all:svg.querySelectorAll('path.sector').length,fonts:ts.map(t=>t.getAttribute('font-size')),radii:ps.map(p=>Math.hypot(...p.getAttribute('data-hit').split(',').map(Number))),fits:ts.map((t,i)=>{const m=t.transform.baseVal.consolidate().matrix,angle=-90+i*360/7;return [...t.children].every(span=>{const b=span.getBBox();return [[b.x,b.y],[b.x+b.width,b.y],[b.x,b.y+b.height],[b.x+b.width,b.y+b.height]].map(([x,y])=>new DOMPoint(x,y).matrixTransform(m)).every(q=>{const r=Math.hypot(q.x,q.y),d=((Math.atan2(q.y,q.x)*180/Math.PI-angle+540)%360)-180;return r>=59&&r<=254&&Math.abs(d)<=180/7-1})})})}});
+      assert.equal(root.count,7);assert.equal(root.all,7);assert.equal(root.fonts.length,7);assert(root.fonts.every(x=>x==='25'));assert(root.radii.every(r=>Math.abs(r-156.5)<.001));assert(root.fits.every(Boolean),JSON.stringify(root));
+      assert.equal(await page.locator('#wheel').getByRole('button',{name:language==='en'?'Needs':'Necessidades',exact:true}).count(),0);await pick(language==='en'?'Energy':'Energia');assert(await page.evaluate(()=>svg.viewBox.baseVal.width<540));assert.equal(await page.locator('#wheel path[role=button]').count(),3);
+      await pick(language==='en'?'Fatigue':'Cansaço');assert(await page.locator('#confirm').isVisible());await btn('save');await btn('another');
     }
-    console.log('PASS: balanced eight-sector physical wheel, uniform labels inside sectors, selected-group zoom and bilingual needs.');
+    console.log('PASS: balanced seven-sector physical wheel, uniform labels inside sectors, selected-group zoom and separated needs.');
     // Illustrated learning is optional and does not add steps to check-ins.
     await page.evaluate(()=>start('emotion'));await btn('navSettings');await btn('langPT');await btn('settingsBack');
     await pick('Medo');await pick('Preocupação');await pick('Ansiedade');await btn('yesOther');await pick('Energia');await pick('Cansaço');await btn('save');
@@ -222,6 +221,16 @@ const server=http.createServer((req,res)=>{
     await ctx.setOffline(true);await btn('libraryEmotion');await page.locator('#libraryContent .learn-group').first().locator('summary').click();assert(await page.locator('#libraryContent .learn-card').first().isVisible());await ctx.setOffline(false);
     await btn('libraryBack');await btn('settingsBack');await btn('another');
     console.log('PASS: 73 emotion and 37 physical-guide entries, bilingual examples, original SVG illustrations, optional post-save learning, offline guide and unchanged saved records.');
+    // Body-to-emotion prompts must be optional and never infer or auto-save an emotion.
+    await page.evaluate(()=>start('body'));await btn('navSettings');await btn('langPT');await btn('settingsBack');
+    await pick('Outras');await pick('Coração acelerado');assert(await page.locator('#bodyBridge').isVisible());assert.equal(await page.locator('#bodyBridgeChoices button').count(),4);assert(await page.locator('#bodyBridgeSafety').isVisible());
+    const beforeBridge=await rows();await page.locator('#bodyBridgeChoices button').filter({has:page.locator('strong',{hasText:/^Ansiedade$/})}).click();assert.equal(await text('selected'),'Ansiedade');assert(!(await page.locator('#bodyBridge').isVisible()));assert.deepEqual(await rows(),beforeBridge);await btn('save');
+    const linked=(await rows())[0];assert.equal(linked.emotion,'Ansiedade');assert.deepEqual(linked.bodySensations[0].path,['Outras','Coração acelerado']);
+    await page.evaluate(()=>start('body'));await pick('Outras');await pick('Coração acelerado');await btn('save');assert.equal((await rows())[0].emotion,'');
+    await page.evaluate(()=>start('body'));await pick('Dor');await pick('Pontada');await pick('Peito');assert.equal(await page.locator('#bodyBridgeChoices button').count(),0);assert(await page.locator('#bodyBridgeSafety').isVisible());await btn('save');
+    await page.evaluate(()=>start('body'));await btn('careShortcut');await page.locator('#careChoices button').getByText('Comida',{exact:true}).click();assert.equal((await rows())[0].careNeed,'food');assert.equal((await rows())[0].emotion,'');
+    await page.evaluate(()=>{start('body');const time=new Date().toISOString();localStorage.setItem('alexithymia.draft.v1',JSON.stringify({version:1,wheelVersion:'quick-v1',id:'legacy-thirst-draft',mode:'body',picked:[7,1],unknown:false,draftEmotion:null,draftMoment:null,draftBodies:[],reviewStage:'current',recordDate:time,screen:'confirm',savedAt:time}))});await page.reload();await btn('resumeDraft');assert(await page.locator('#confirm').isVisible());await btn('save');assert.deepEqual((await rows())[0].bodySensations[0].path,['Necessidades','Sede']);assert.equal((await rows())[0].id,'legacy-thirst-draft');assert.match(await text('actionText'),/Beba água/);
+    console.log('PASS: optional body-to-emotion clues, separate needs, safety, no inferred emotion, legacy draft recovery.');
     // Every reachable wheel view at representative mobile and tablet widths.
     for(const language of ['pt-BR','en']){
       await btn('navSettings');await btn(language==='en'?'langEN':'langPT');await btn('settingsBack');
