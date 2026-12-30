@@ -278,14 +278,14 @@ const server=http.createServer((req,res)=>{
     // Optional interoception practice and personal observations, never inferred labels.
     await page.evaluate(()=>start('emotion'));await btn('navSettings');await btn('langPT');await btn('settingsBack');
     await pick('Medo');await pick('Preocupação');await pick('Ansiedade');await btn('yesOther');await pick('Outras');await pick('Coração acelerado');await btn('save');
-    const original=(await rows())[0];assert(await page.locator('#careFeedbackBox').isVisible());
+    const originalIntero=(await rows())[0];assert(await page.locator('#careFeedbackBox').isVisible());
     await page.locator('#careFeedbackBox summary').click();
     await page.locator('#careFeedbackBox button').getByText('Reduzir estímulos',{exact:true}).click();
-    assert.deepEqual((await rows())[0],original);
+    assert.deepEqual((await rows())[0],originalIntero);
     await page.locator('#careFeedbackBox button').getByText('Ajudou',{exact:true}).click();
-    const updated=(await rows())[0];assert.equal(updated.id,original.id);assert.equal(updated.date,original.date);assert.equal(updated.careFeedback.action,'quiet');assert.equal(updated.careFeedback.result,'better');
-    assert.deepEqual(await page.evaluate(r=>validateBackup({format:BACKUP_FORMAT,version:1,records:[r]})[0],updated),updated);
-    assert(await page.evaluate(r=>{try{validateBackup({format:BACKUP_FORMAT,version:1,records:[{...r,careFeedback:{action:'quiet',result:'invalid',at:r.date}}]});return false}catch{return true}},updated));
+    const updatedIntero=(await rows())[0];assert.equal(updatedIntero.id,originalIntero.id);assert.equal(updatedIntero.date,originalIntero.date);assert.equal(updatedIntero.careFeedback.action,'quiet');assert.equal(updatedIntero.careFeedback.result,'better');
+    assert.deepEqual(await page.evaluate(r=>validateBackup({format:BACKUP_FORMAT,version:1,records:[r]})[0],updatedIntero),updatedIntero);
+    assert(await page.evaluate(r=>{try{validateBackup({format:BACKUP_FORMAT,version:1,records:[{...r,careFeedback:{action:'quiet',result:'invalid',at:r.date}}]});return false}catch{return true}},updatedIntero));
     const savedPracticeRows=await rows();
     await btn('navSettings');await btn('openInteroception');assert(await page.locator('#interoception').isVisible());assert.match(await text('interoContent'),/Coração acelerado.*Ansiedade/);assert.match(await text('interoContent'),/Reduzir estímulos · Ajudou: 1/);
     await page.locator('#interoContent button').getByText('Mãos',{exact:true}).click();await page.locator('#interoContent button').getByText('Não percebo / não sei',{exact:true}).click();await page.locator('#interoContent button').getByText('Continua igual',{exact:true}).click();assert.match(await text('interoContent'),/não são salvas/);await page.locator('#interoContent button').getByText('Voltar aos exercícios',{exact:true}).click();assert.deepEqual(await rows(),savedPracticeRows);
