@@ -231,6 +231,31 @@ const server=http.createServer((req,res)=>{
     await page.evaluate(()=>start('body'));await btn('careShortcut');await page.locator('#careChoices button').getByText('Comida',{exact:true}).click();assert.equal((await rows())[0].careNeed,'food');assert.equal((await rows())[0].emotion,'');
     await page.evaluate(()=>{start('body');const time=new Date().toISOString();localStorage.setItem('alexithymia.draft.v1',JSON.stringify({version:1,wheelVersion:'quick-v1',id:'legacy-thirst-draft',mode:'body',picked:[7,1],unknown:false,draftEmotion:null,draftMoment:null,draftBodies:[],reviewStage:'current',recordDate:time,screen:'confirm',savedAt:time}))});await page.reload();await btn('resumeDraft');assert(await page.locator('#confirm').isVisible());await btn('save');assert.deepEqual((await rows())[0].bodySensations[0].path,['Necessidades','Sede']);assert.equal((await rows())[0].id,'legacy-thirst-draft');assert.match(await text('actionText'),/Beba água/);
     console.log('PASS: optional body-to-emotion clues, separate needs, safety, no inferred emotion, legacy draft recovery.');
+    // All categories, leaves, locations and partial choices get a conservative context.
+    const audit=await page.evaluate(()=>{
+      const all=learnItems('body'),paths=[];
+      for(const n of bodyWheel){
+        paths.push([n.name]);
+        for(const c of n.children){
+          const p=[n.name,c.name],rule=BODY_LOCATION[c.name];paths.push(p);
+          if(rule==='ask')for(const region of regions)paths.push([...p,region]);
+          else if(rule!=='skip')paths.push([...p,rule]);
+        }
+      }
+      const results=paths.map(p=>({p,a:assessBody(p)}));
+      return {entries:all.length,paths:paths.length,uncovered:all.filter(x=>!BODY_CONTEXT[x.name]).map(x=>x.name),bad:results.filter(x=>!x.a.pt||!x.a.en||!x.a.sources.every(k=>BODY_CUE_SOURCES[k])||x.a.words.some(w=>!emotionIndices(w))).map(x=>x.p),uncertain:paths.every(p=>assessBody(p,true).words.length===0),eye:results.filter(x=>x.p[2]==='Olhos').every(x=>x.a.words.length===0),chest:results.filter(x=>x.p[2]==='Peito'&&(x.p[0]==='Dor'||x.p[1]==='Pressão ou aperto'||x.p[1]==='Desconforto')).every(x=>x.a.words.length===0&&x.a.safety),unknown:assessBody(['future unknown']).words.length===0}
+    });
+    assert.equal(audit.entries,37);assert.deepEqual(audit.uncovered,[]);assert.deepEqual(audit.bad,[]);assert(audit.uncertain&&audit.eye&&audit.chest&&audit.unknown);
+    for(const language of ['pt-BR','en']){
+      await btn('navSettings');await btn(language==='en'?'langEN':'langPT');await btn('settingsBack');
+      await page.evaluate(()=>start('body'));
+      const labels=await page.evaluate(()=>['Dor','Ardência','Olhos'].map(tr));
+      for(const label of labels)await pick(label);
+      assert(await page.locator('#bodyBridge').isVisible());assert.equal(await page.locator('#bodyBridgeChoices button').count(),0);assert.match(await text('bodyBridgeHint'),language==='en'?/dryness or irritation/:/ressecamento ou irritação/);assert(await page.locator('#bodyBridgeSafety').isVisible());assert(await page.locator('#bodyBridgeSources a[href*="dry-eyes"]').count());
+      await btn('save');assert.equal((await rows())[0].emotion,'');assert.match(await text('learningAfter'),language==='en'?/dryness or irritation/:/ressecamento ou irritação/);assert.match(await text('actionText'),language==='en'?/break from screens/:/pausa das telas/);
+      await btn('another');await page.evaluate(()=>start('body'));await btn('unsure');assert(await page.locator('#bodyBridge').isVisible());assert.equal(await page.locator('#bodyBridgeChoices button').count(),0);await btn('save');assert(await page.locator('#learningAfter .learn-card').count());await btn('another');
+    }
+    console.log('PASS: '+audit.entries+' body entries and '+audit.paths+' active paths with explicit non-diagnostic context; eye-specific guidance, chest safety, uncertainty, post-save learning and bilingual UI.');
     // Every reachable wheel view at representative mobile and tablet widths.
     for(const language of ['pt-BR','en']){
       await btn('navSettings');await btn(language==='en'?'langEN':'langPT');await btn('settingsBack');
