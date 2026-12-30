@@ -116,8 +116,8 @@ const server=http.createServer((req,res)=>{
     assert.deepEqual((await saveBody()).path,['Energia','Sonolência']);assert.match(await text('actionText'),/Rest if you can/);
     assert.equal((await rows()).length,18);
     const rules=await page.evaluate(()=>bodies.flatMap(n=>n.children.map(c=>({root:n.name,name:c.name,rule:BODY_LOCATION[c.name]}))));
-    assert.equal(rules.length,24);assert(rules.every(r=>r.rule));
-    const expectedSkip=['Cansaço','Leveza','Peso no corpo','Sonolência','Inquietação','Respiração rápida','Respiração lenta','Respiração habitual'];
+    assert.equal(rules.length,29);assert(rules.every(r=>r.rule));
+    const expectedSkip=['Cansaço','Leveza','Peso no corpo','Sonolência','Inquietação','Respiração rápida','Respiração lenta','Respiração habitual','Coração acelerado','Tontura','Fome','Sede','Vontade de ir ao banheiro'];
     assert.deepEqual(rules.filter(r=>r.rule==='skip').map(r=>r.name),expectedSkip);
     // Exercise every body leaf in the actual UI, without saving additional entries.
     await startBody();await btn('navSettings');await btn('langPT');await btn('settingsBack');
@@ -169,6 +169,21 @@ const server=http.createServer((req,res)=>{
     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[pos]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.waitForTimeout(150);assert(await page.locator('#confirm').isVisible());await btn('save');
     await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:false});await cdp.detach();await btn('another');
     console.log('PASS: uniform terminal sectors, 73 bilingual short meanings, mouse and emulated touch hold, no accidental selection, list hold and normal taps.');
+    // Ebook-inspired optional care: direct save, no emotion required.
+    await page.evaluate(()=>{start('emotion')});await btn('navSettings');await btn('langPT');await btn('settingsBack');await btn('careShortcut');
+    await page.locator('#careChoices button').getByText('Água',{exact:true}).click();
+    const care=(await rows())[0];assert.equal(care.type,'moment');assert.equal(care.moment,'care');assert.equal(care.careNeed,'water');assert.equal(care.path.length,0);assert.match(await text('actionText'),/Beba água/);
+    await btn('another');await btn('careShortcut');await btn('loadShortcut');await page.locator('#loadChoices button').getByText('4 · No limite',{exact:true}).click();
+    const load=(await rows())[0];assert.equal(load.loadLevel,4);assert.equal(load.moment,'load');assert.match(await text('actionText'),/espaço tranquilo/);
+    await btn('another');await btn('bodyTab');await pick('Necessidades');await pick('Sede');assert(await page.locator('#confirm').isVisible());await btn('save');const thirst=(await rows())[0];assert.deepEqual(thirst.bodySensations[0].path,['Necessidades','Sede']);assert.match(await text('actionText'),/Beba água/);
+    await btn('another');await btn('unsure');await chooseMoment('Não consigo perceber');await chooseMoment('O que ajudaria?');await page.locator('#careChoices button').getByText('Silêncio',{exact:true}).click();assert.equal((await rows())[0].careNeed,'quiet');assert.equal((await rows())[0].moment,'unclear');
+    await btn('navSettings');await btn('openRecords');
+    const careRow=page.locator('#entries .entry').filter({hasText:'Preciso de cuidado'}).filter({hasText:'Água'});await careRow.getByRole('button',{name:'Identificar emoção depois'}).click();
+    await page.locator('#laterChoices button').getByText('Calma',{exact:true}).click();await btn('laterSave');
+    const enriched=(await rows()).find(r=>r.id===care.id);assert.equal(enriched.date,care.date);assert.equal(enriched.careNeed,'water');assert.equal(enriched.moment,'care');assert.deepEqual(enriched.laterEmotion.path,['Calma']);assert.equal((await rows()).filter(r=>r.id===care.id).length,1);assert(await page.locator('#entries .entry').filter({hasText:'Identificada depois:'}).count()>0);
+    const roundtrip=await page.evaluate(()=>validateBackup({format:BACKUP_FORMAT,version:1,records:records()}));assert.deepEqual(roundtrip.find(r=>r.id===care.id),enriched);assert.equal(roundtrip.find(r=>r.id===load.id).loadLevel,4);
+    await btn('recordsBack');await btn('langEN');await btn('settingsBack');await page.evaluate(()=>start('emotion'));await btn('careShortcut');await page.locator('#careChoices button').getByText('Rest',{exact:true}).click();assert.match(await text('actionText'),/Rest a little/);await btn('another');
+    console.log('PASS: direct care, body needs, optional overload scale, late identification preserving original, bilingual actions and backup.');
     // Every reachable wheel view at representative mobile and tablet widths.
     for(const language of ['pt-BR','en']){
       await btn('navSettings');await btn(language==='en'?'langEN':'langPT');await btn('settingsBack');
