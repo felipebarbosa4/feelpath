@@ -184,6 +184,16 @@ const server=http.createServer((req,res)=>{
     const roundtrip=await page.evaluate(()=>validateBackup({format:BACKUP_FORMAT,version:1,records:records()}));assert.deepEqual(roundtrip.find(r=>r.id===care.id),enriched);assert.equal(roundtrip.find(r=>r.id===load.id).loadLevel,4);
     await btn('recordsBack');await btn('langEN');await btn('settingsBack');await page.evaluate(()=>start('emotion'));await btn('careShortcut');await page.locator('#careChoices button').getByText('Rest',{exact:true}).click();assert.match(await text('actionText'),/Rest a little/);await btn('another');
     console.log('PASS: direct care, body needs, optional overload scale, late identification preserving original, bilingual actions and backup.');
+    // Physical root: precisely eight equal full-radius sectors, same font, no decorative subdivisions.
+    for(const language of ['pt-BR','en']){
+      await btn('navSettings');await btn(language==='en'?'langEN':'langPT');await btn('settingsBack');
+      await page.evaluate(()=>start('body'));
+      const root=await page.evaluate(()=>{const ps=[...svg.querySelectorAll('path[role=button]')],ts=[...svg.querySelectorAll('.physical-root-label')];return {count:ps.length,all:svg.querySelectorAll('path.sector').length,fonts:ts.map(t=>t.getAttribute('font-size')),radii:ps.map(p=>Math.hypot(...p.getAttribute('data-hit').split(',').map(Number))),fits:ts.map((t,i)=>{const m=t.transform.baseVal.consolidate().matrix,angle=-90+i*45;return [...t.children].every(span=>{const b=span.getBBox();return [[b.x,b.y],[b.x+b.width,b.y],[b.x,b.y+b.height],[b.x+b.width,b.y+b.height]].map(([x,y])=>new DOMPoint(x,y).matrixTransform(m)).every(q=>{const r=Math.hypot(q.x,q.y),d=((Math.atan2(q.y,q.x)*180/Math.PI-angle+540)%360)-180;return r>=59&&r<=254&&Math.abs(d)<=21.5})})})}});
+      assert.equal(root.count,8);assert.equal(root.all,8);assert.equal(root.fonts.length,8);assert(root.fonts.every(x=>x==='25'));assert(root.radii.every(r=>Math.abs(r-156.5)<.001));assert(root.fits.every(Boolean),JSON.stringify(root));
+      await pick(language==='en'?'Needs':'Necessidades');assert(await page.evaluate(()=>svg.viewBox.baseVal.width<540));assert.equal(await page.locator('#wheel path[role=button]').count(),3);
+      await pick(language==='en'?'Thirst':'Sede');assert(await page.locator('#confirm').isVisible());await btn('save');await btn('another');
+    }
+    console.log('PASS: balanced eight-sector physical wheel, uniform labels inside sectors, selected-group zoom and bilingual needs.');
     // Every reachable wheel view at representative mobile and tablet widths.
     for(const language of ['pt-BR','en']){
       await btn('navSettings');await btn(language==='en'?'langEN':'langPT');await btn('settingsBack');
