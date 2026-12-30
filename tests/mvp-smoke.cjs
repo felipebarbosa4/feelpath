@@ -218,7 +218,12 @@ const server=http.createServer((req,res)=>{
         await page.setViewportSize({width:320,height:700});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.setViewportSize({width:390,height:844});
       }
     }
-    await ctx.setOffline(true);await btn('libraryEmotion');await page.locator('#libraryContent .learn-group').first().locator('summary').click();assert(await page.locator('#libraryContent .learn-card').first().isVisible());await ctx.setOffline(false);
+    await ctx.setOffline(true);
+    await btn('libraryEmotion');
+    const firstGroup=page.locator('#libraryContent .learn-group').first();
+    await firstGroup.locator('summary').click();
+    await firstGroup.locator('.learn-card').first().waitFor({state:'visible'});
+    await ctx.setOffline(false);
     await btn('libraryBack');await btn('settingsBack');await btn('another');
     console.log('PASS: 73 emotion and 37 physical-guide entries, bilingual examples, original SVG illustrations, optional post-save learning, offline guide and unchanged saved records.');
     // Body-to-emotion prompts must be optional and never infer or auto-save an emotion.
